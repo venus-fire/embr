@@ -44,6 +44,10 @@ fun TimelineScreen(
 ) {
     var state by remember(blog) { mutableStateOf<FeedState>(FeedState.Loading) }
     var attempt by remember(blog) { mutableStateOf(0) }
+    val cache = remember(api) { BlogColourCache(api) }
+    var openPost by remember(blog) { mutableStateOf<TumblrPost?>(null) }
+
+    LaunchedEffect(blog) { cache.load(listOf(blog)) }
 
     LaunchedEffect(blog, attempt) {
         state = FeedState.Loading
@@ -56,6 +60,20 @@ fun TimelineScreen(
     }
 
     Box(modifier.fillMaxSize()) {
+        val detail = openPost
+        if (detail != null) {
+            PostDetailScreen(
+                post = detail,
+                colours = coloursFor(
+                    blog = detail.blogName.ifBlank { blog },
+                    theme = cache.themeOf(detail.blogName.ifBlank { blog }),
+                    base = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+                onBack = { openPost = null },
+            )
+            return@Box
+        }
+
         when (val current = state) {
             is FeedState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -88,7 +106,15 @@ fun TimelineScreen(
             ) {
                 item { BlogHeader(current.blog, current.total, signedInAs) }
                 items(current.posts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
-                    PostCard(post)
+                    PostCard(
+                        post = post,
+                        colours = coloursFor(
+                            blog = post.blogName.ifBlank { blog },
+                            theme = cache.themeOf(post.blogName.ifBlank { blog }),
+                            base = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                        onClick = { openPost = post },
+                    )
                 }
             }
         }

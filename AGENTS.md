@@ -116,6 +116,18 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
 - `MainActivity` shows a Dashboard or Blog chip once signed in. The blog feed
   works with the consumer key alone, so it survives a revoked token.
 
+- `ui/BlogColour.kt` gives each card its colours from the blog that posted it.
+  Blog themes are published only on `/blog/<name>/info`, never on timeline or
+  dashboard posts, so `BlogColourCache` asks once per blog and remembers the
+  answer for the process. The accent is the blog's link colour, then its title
+  colour, then a stable colour derived from the blog name. Accents are pushed to
+  a legible luminance and the card body is a solid mix of accent into the base,
+  never a translucent tint, because Ember uses no transparency.
+- `ui/PostDetailScreen.kt` opens on any card tap and shows the whole reblog
+  chain with each author named, plus Open on Tumblr. The feed cuts bodies at 700
+  characters and shows only the root and newest generation; this is where the
+  rest lives, and where likes, reblogs and notes will attach.
+
 **The blog name has two hyphens.** Her blog is `venus--fire` ("the perceiver",
 about 550 posts). `venus-fire` with one hyphen is a different person's blog with
 a different title and 2805 posts, and pointing the app at it was a real

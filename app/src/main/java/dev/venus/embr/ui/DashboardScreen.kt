@@ -51,6 +51,12 @@ fun DashboardScreen(
     var error by remember(session.token) { mutableStateOf<String?>(null) }
     var attempt by remember(session.token) { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
+    val cache = remember(api) { BlogColourCache(api) }
+    var openPost by remember(session.token) { mutableStateOf<TumblrPost?>(null) }
+
+    LaunchedEffect(posts) {
+        cache.load(posts.map { it.blogName }.distinct())
+    }
 
     LaunchedEffect(session.token, attempt) {
         loading = true
@@ -84,6 +90,20 @@ fun DashboardScreen(
     }
 
     Box(modifier.fillMaxSize()) {
+        val detail = openPost
+        if (detail != null) {
+            PostDetailScreen(
+                post = detail,
+                colours = coloursFor(
+                    blog = detail.blogName,
+                    theme = cache.themeOf(detail.blogName),
+                    base = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+                onBack = { openPost = null },
+            )
+            return@Box
+        }
+
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -135,7 +155,16 @@ fun DashboardScreen(
                 }
 
                 items(posts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
-                    PostCard(post, showBlog = true)
+                    PostCard(
+                        post = post,
+                        showBlog = true,
+                        colours = coloursFor(
+                            blog = post.blogName,
+                            theme = cache.themeOf(post.blogName),
+                            base = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                        onClick = { openPost = post },
+                    )
                 }
 
                 item {

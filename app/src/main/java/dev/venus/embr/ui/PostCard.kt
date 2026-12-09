@@ -1,11 +1,18 @@
 package dev.venus.embr.ui
 
 import android.text.Html
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -13,6 +20,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -26,86 +34,109 @@ import java.util.Locale
 
 /**
  * One post. Shared by the blog timeline and the dashboard so the two feeds
- * cannot drift apart. On the dashboard [showBlog] carries the attribution,
- * which is the only thing the two feeds display differently.
+ * cannot drift apart.
+ *
+ * Colours come from the blog that posted it: [colours] carries an accent taken
+ * from that blog's own theme and a solid card body mixed from it. The accent
+ * runs down the left edge as a spine, which is what makes a scroll of the
+ * dashboard readable at a glance.
  */
 @Composable
-fun PostCard(post: TumblrPost, showBlog: Boolean = false) {
+fun PostCard(
+    post: TumblrPost,
+    showBlog: Boolean = false,
+    colours: BlogColours? = null,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val accent = colours?.accent ?: MaterialTheme.colorScheme.primary
+    val container = colours?.container ?: MaterialTheme.colorScheme.surfaceVariant
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = container,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
     ) {
-        Column(Modifier.padding(14.dp)) {
-            if (showBlog && post.blogName.isNotBlank()) {
-                Text(
-                    text = post.blogName,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(4.dp))
-            }
-
-            Text(
-                text = buildString {
-                    append(formatDate(post.timestamp))
-                    if (post.type.isNotBlank() && post.type != "text") append("   ·   ${post.type}")
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Box(
+                Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(accent),
             )
-
-            post.title?.takeIf { it.isNotBlank() }?.let { title ->
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-
-            post.photos.firstOrNull()?.let { photo ->
-                val url = photo.urlAtLeast(640)
-                if (url.isNotBlank()) {
-                    Spacer(Modifier.height(10.dp))
-                    AsyncImage(
-                        model = url,
-                        contentDescription = photo.caption.takeIf { it.isNotBlank() },
-                        modifier = Modifier.fillMaxWidth().height(240.dp),
-                        contentScale = ContentScale.Crop,
+            Column(Modifier.padding(start = 12.dp, top = 14.dp, end = 14.dp, bottom = 14.dp)) {
+                if (showBlog && post.blogName.isNotBlank()) {
+                    Text(
+                        text = post.blogName,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = accent,
+                        fontWeight = FontWeight.SemiBold,
                     )
+                    Spacer(Modifier.height(4.dp))
                 }
-            }
 
-            textBlocks(post).forEachIndexed { index, block ->
-                if (index > 0) {
-                    Spacer(Modifier.height(10.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.surface)
-                    Spacer(Modifier.height(10.dp))
-                } else {
-                    Spacer(Modifier.height(8.dp))
-                }
                 Text(
-                    text = if (block.length > 700) block.take(700).trimEnd() + "…" else block,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-
-            val footer = buildList {
-                if (post.noteCount > 0) add("${post.noteCount} notes")
-                if (post.tags.isNotEmpty()) add(post.tags.take(4).joinToString(" ") { "#$it" })
-            }.joinToString("   ·   ")
-            if (footer.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = footer,
+                    text = buildString {
+                        append(formatDate(post.timestamp))
+                        if (post.type.isNotBlank() && post.type != "text") append("   ·   ${post.type}")
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+
+                post.title?.takeIf { it.isNotBlank() }?.let { title ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                post.photos.firstOrNull()?.let { photo ->
+                    val url = photo.urlAtLeast(640)
+                    if (url.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        AsyncImage(
+                            model = url,
+                            contentDescription = photo.caption.takeIf { it.isNotBlank() },
+                            modifier = Modifier.fillMaxWidth().height(240.dp),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                }
+
+                textBlocks(post).forEachIndexed { index, block ->
+                    if (index > 0) {
+                        Spacer(Modifier.height(10.dp))
+                        HorizontalDivider(color = accent)
+                        Spacer(Modifier.height(10.dp))
+                    } else {
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Text(
+                        text = if (block.length > 700) block.take(700).trimEnd() + "…" else block,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+
+                val footer = buildList {
+                    if (post.noteCount > 0) add("${post.noteCount} notes")
+                    if (post.tags.isNotEmpty()) add(post.tags.take(4).joinToString(" ") { "#$it" })
+                }.joinToString("   ·   ")
+                if (footer.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = footer,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -117,7 +148,7 @@ fun PostCard(post: TumblrPost, showBlog: Boolean = false) {
  * on a phone. When a trail exists the root entry and the newest entry are shown
  * instead, which keeps the context without the name stack.
  */
-private fun textBlocks(post: TumblrPost): List<String> {
+internal fun textBlocks(post: TumblrPost): List<String> {
     val trail = post.trail.mapNotNull { entry ->
         htmlToText(entry.content).takeIf { it.isNotBlank() }
     }.distinct()
@@ -133,12 +164,22 @@ private fun textBlocks(post: TumblrPost): List<String> {
     return listOf(htmlToText(raw)).filter { it.isNotBlank() }
 }
 
+/** Every generation of the chain, for the post detail screen. */
+internal fun fullChain(post: TumblrPost): List<Pair<String, String>> {
+    val entries = post.trail.mapNotNull { entry ->
+        val text = htmlToText(entry.content)
+        if (text.isBlank()) null else (entry.blog?.name.orEmpty() to text)
+    }
+    if (entries.isNotEmpty()) return entries
+    return textBlocks(post).map { post.blogName to it }
+}
+
 /**
  * HTML to plain text, with two cleanups that Tumblr's post format needs. The
  * same sentence often arrives twice in one entry, once in a heading and once as
  * the linked body, so identical adjacent paragraphs are collapsed.
  */
-private fun htmlToText(html: String): String {
+internal fun htmlToText(html: String): String {
     val flat = Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY).toString()
     val paragraphs = flat.split("\n")
         .map { it.trim() }
@@ -150,7 +191,7 @@ private fun htmlToText(html: String): String {
     return collapsed.joinToString("\n")
 }
 
-private fun formatDate(timestampSeconds: Long): String {
+internal fun formatDate(timestampSeconds: Long): String {
     if (timestampSeconds <= 0) return ""
     val formatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
     return Instant.ofEpochSecond(timestampSeconds).atZone(ZoneId.systemDefault()).format(formatter)

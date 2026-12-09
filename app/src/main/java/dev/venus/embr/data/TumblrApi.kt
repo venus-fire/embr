@@ -51,6 +51,21 @@ class TumblrApi(
         private const val USER_AGENT = "Embr/0.1 (Android)"
     }
 
+    /** Public blog metadata, including the theme colours the cards borrow. */
+    suspend fun blogInfo(blog: String): BlogInfo = withContext(Dispatchers.IO) {
+        val url = "https://api.tumblr.com/v2/blog/$blog/info".toHttpUrl().newBuilder()
+            .addQueryParameter("api_key", apiKey)
+            .build()
+        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("blog/$blog/info answered ${response.code}: ${body.take(200)}")
+            }
+            json.decodeFromString<BlogInfoEnvelope>(body).response.blog
+        }
+    }
+
     /** The signed-in dashboard. Needs the user token; the consumer key alone answers 401. */
     suspend fun dashboard(session: Session, limit: Int = 20, offset: Int = 0): List<TumblrPost> =
         withContext(Dispatchers.IO) {
@@ -130,6 +145,19 @@ data class BlogInfo(
     val description: String = "",
     val url: String = "",
     val posts: Int = 0,
+    val theme: BlogTheme? = null,
+)
+
+/**
+ * The colours a blog chose for its own theme. The API only includes these on
+ * /blog/<name>/info, never on timeline or dashboard posts, which is why the app
+ * has to ask per blog and cache the answer.
+ */
+@Serializable
+data class BlogTheme(
+    @SerialName("background_color") val backgroundColor: String? = null,
+    @SerialName("title_color") val titleColor: String? = null,
+    @SerialName("link_color") val linkColor: String? = null,
 )
 
 @Serializable
@@ -186,6 +214,17 @@ data class PhotoSize(
     val url: String = "",
     val width: Int = 0,
     val height: Int = 0,
+)
+
+@Serializable
+data class BlogInfoEnvelope(
+    val meta: Meta? = null,
+    val response: BlogInfoResponse = BlogInfoResponse(),
+)
+
+@Serializable
+data class BlogInfoResponse(
+    val blog: BlogInfo = BlogInfo(),
 )
 
 @Serializable
