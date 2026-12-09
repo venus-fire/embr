@@ -1,0 +1,162 @@
+package dev.venus.embr.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import dev.venus.embr.data.Session
+import dev.venus.embr.data.TumblrApi
+import dev.venus.embr.data.TumblrPost
+import kotlinx.coroutines.launch
+
+/**
+ * The signed-in dashboard: posts from every blog she follows, which is the one
+ * feed the consumer key alone cannot produce. Pagination is an explicit button
+ * rather than an infinite scroll, so a slow network shows as a button rather
+ * than as an empty screen at the end.
+ */
+@Composable
+fun DashboardScreen(
+    api: TumblrApi,
+    session: Session,
+    modifier: Modifier = Modifier,
+) {
+    var posts by remember(session.token) { mutableStateOf<List<TumblrPost>>(emptyList()) }
+    var loading by remember(session.token) { mutableStateOf(true) }
+    var loadingMore by remember(session.token) { mutableStateOf(false) }
+    var exhausted by remember(session.token) { mutableStateOf(false) }
+    var error by remember(session.token) { mutableStateOf<String?>(null) }
+    var attempt by remember(session.token) { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(session.token, attempt) {
+        loading = true
+        error = null
+        exhausted = false
+        try {
+            val page = api.dashboard(session)
+            posts = page
+            exhausted = page.isEmpty()
+        } catch (failure: Exception) {
+            error = failure.message ?: failure::class.simpleName ?: "request failed"
+        }
+        loading = false
+    }
+
+    fun loadMore() {
+        if (loadingMore || exhausted) return
+        loadingMore = true
+        scope.launch {
+            try {
+                val page = api.dashboard(session, offset = posts.size)
+                val known = posts.mapTo(HashSet()) { it.idString.ifEmpty { it.id.toString() } }
+                val fresh = page.filter { (it.idString.ifEmpty { it.id.toString() }) !in known }
+                posts = posts + fresh
+                exhausted = fresh.isEmpty()
+            } catch (failure: Exception) {
+                error = failure.message ?: "could not load more"
+            }
+            loadingMore = false
+        }
+    }
+
+    Box(modifier.fillMaxSize()) {
+        when {
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            }
+
+            posts.isEmpty() -> Column(
+                modifier = Modifier.fillMaxSize().padding(32.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "Nothing on your dashboard",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = error ?: "Tumblr returned no posts. Follow a few blogs and try again.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = { attempt++ }) { Text("Try again") }
+            }
+
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item {
+                    Column(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp)) {
+                        Text(
+                            text = "Dashboard",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = buildString {
+                                append("${posts.size} posts")
+                                if (session.userName.isNotBlank()) append("   ·   as ${session.userName}")
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    }
+                }
+
+                items(posts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
+                    PostCard(post, showBlog = true)
+                }
+
+                item {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        when {
+                            loadingMore -> CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.height(28.dp),
+                            )
+
+                            exhausted -> Text(
+                                text = "That is the end of the dashboard",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+
+                            else -> TextButton(onClick = { loadMore() }) { Text("Load more") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -105,6 +105,17 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
 - After sign-in the timeline reads the primary blog from `/v2/user/info` rather
   than trusting `tumblr.blog` in `secret.properties`.
 
+- `ui/DashboardScreen.kt` is the signed-in dashboard from `/v2/user/dashboard`,
+  twenty posts at a time with a Load more button rather than infinite scroll.
+  It de-duplicates by post id, so a re-fetch cannot double a card.
+- `ui/PostCard.kt` is shared by both feeds. On a reblog the flattened `body` is
+  the whole chain with bare usernames between the parts, which reads as a column
+  of names, so the card uses the `trail` array instead: the root entry and the
+  newest entry, separated by a rule. Identical adjacent lines are collapsed,
+  because Tumblr often sends the same sentence as both a heading and a link.
+- `MainActivity` shows a Dashboard or Blog chip once signed in. The blog feed
+  works with the consumer key alone, so it survives a revoked token.
+
 **The blog name has two hyphens.** Her blog is `venus--fire` ("the perceiver",
 about 550 posts). `venus-fire` with one hyphen is a different person's blog with
 a different title and 2805 posts, and pointing the app at it was a real

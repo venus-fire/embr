@@ -3,9 +3,14 @@ package dev.venus.embr
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +31,7 @@ import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
 import dev.venus.embr.data.TumblrAuth
 import dev.venus.embr.ui.AuthScreen
+import dev.venus.embr.ui.DashboardScreen
 import dev.venus.embr.ui.SignInScreen
 import dev.venus.embr.ui.TimelineScreen
 
@@ -95,11 +101,47 @@ private fun EmbrRoot() {
 
         session == null -> SignInScreen(onSignIn = { signingIn = true })
 
-        else -> TimelineScreen(
+        else -> HomeScreen(
             api = api,
-            blog = session?.blogName?.takeIf { it.isNotBlank() } ?: configuredBlog,
-            signedInAs = session?.userName.orEmpty(),
+            session = session!!,
+            fallbackBlog = configuredBlog,
         )
+    }
+}
+
+private enum class HomeTab { Dashboard, Blog }
+
+/**
+ * Two feeds and a switch between them. The dashboard is what the user token
+ * buys; the blog feed works with the consumer key alone, so it stays available
+ * if the token is ever revoked.
+ */
+@Composable
+private fun HomeScreen(api: TumblrApi, session: Session, fallbackBlog: String) {
+    var tab by remember { mutableStateOf(HomeTab.Dashboard) }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            HomeTab.entries.forEach { entry ->
+                FilterChip(
+                    selected = tab == entry,
+                    onClick = { tab = entry },
+                    label = { Text(entry.name) },
+                )
+            }
+        }
+
+        when (tab) {
+            HomeTab.Dashboard -> DashboardScreen(api = api, session = session)
+            HomeTab.Blog -> TimelineScreen(
+                api = api,
+                blog = session.blogName.ifBlank { fallbackBlog },
+                signedInAs = session.userName,
+            )
+        }
     }
 }
 

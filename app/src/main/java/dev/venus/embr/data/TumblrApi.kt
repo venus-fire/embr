@@ -51,6 +51,35 @@ class TumblrApi(
         private const val USER_AGENT = "Embr/0.1 (Android)"
     }
 
+    /** The signed-in dashboard. Needs the user token; the consumer key alone answers 401. */
+    suspend fun dashboard(session: Session, limit: Int = 20, offset: Int = 0): List<TumblrPost> =
+        withContext(Dispatchers.IO) {
+            val base = "https://api.tumblr.com/v2/user/dashboard"
+            val query = mapOf("limit" to limit.toString(), "offset" to offset.toString())
+            val signer = OAuth1(
+                consumerKey = apiKey,
+                consumerSecret = consumerSecret,
+                token = session.token,
+                tokenSecret = session.tokenSecret,
+            )
+            val url = base.toHttpUrl().newBuilder()
+                .addQueryParameter("limit", limit.toString())
+                .addQueryParameter("offset", offset.toString())
+                .build()
+            val request = Request.Builder().url(url)
+                .header("Authorization", signer.authorizationHeader("GET", base, queryParams = query))
+                .header("User-Agent", USER_AGENT)
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw IOException("dashboard answered ${response.code}: ${body.take(300)}")
+                }
+                json.decodeFromString<DashboardEnvelope>(body).response.posts
+            }
+        }
+
     /** The authenticated account, and with it the real blog name rather than a guess. */
     suspend fun userInfo(session: Session): TumblrUser = withContext(Dispatchers.IO) {
         val url = "https://api.tumblr.com/v2/user/info"
@@ -119,6 +148,24 @@ data class TumblrPost(
     @SerialName("blog_name") val blogName: String = "",
     val tags: List<String> = emptyList(),
     val photos: List<Photo> = emptyList(),
+    val trail: List<TrailEntry> = emptyList(),
+)
+
+/**
+ * One generation of a reblog chain. The top-level `body` is the whole chain
+ * flattened into HTML with bare usernames between the parts, which reads as a
+ * list of names on a phone; the trail keeps the pieces separate.
+ */
+@Serializable
+data class TrailEntry(
+    val blog: TrailBlog? = null,
+    val content: String = "",
+    @SerialName("is_root_item") val isRootItem: Boolean = false,
+)
+
+@Serializable
+data class TrailBlog(
+    val name: String = "",
 )
 
 @Serializable
@@ -139,6 +186,17 @@ data class PhotoSize(
     val url: String = "",
     val width: Int = 0,
     val height: Int = 0,
+)
+
+@Serializable
+data class DashboardEnvelope(
+    val meta: Meta? = null,
+    val response: DashboardResponse = DashboardResponse(),
+)
+
+@Serializable
+data class DashboardResponse(
+    val posts: List<TumblrPost> = emptyList(),
 )
 
 @Serializable
