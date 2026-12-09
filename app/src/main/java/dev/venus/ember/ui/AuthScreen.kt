@@ -2,6 +2,11 @@ package dev.venus.ember.ui
 
 import android.annotation.SuppressLint
 import android.net.Uri
+import android.util.Log
+import android.webkit.ConsoleMessage
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -182,6 +187,22 @@ fun AuthScreen(
     }
 }
 
+/**
+ * The WebView in this app reports a zero-height visual viewport to CSS, so
+ * `100vh` resolves to 0 and Tumblr's authorize card collapses to nothing while
+ * its text still sits in the DOM. This replaces the two rules that depend on
+ * that unit. It runs on every finished page and does nothing twice.
+ */
+private const val LAYOUT_FIX =
+    "(function(){" +
+        "if(window.__emberLayoutFix){return;}" +
+        "window.__emberLayoutFix=1;" +
+        "var s=document.createElement('style');" +
+        "s.textContent='.basic_message_container{height:auto !important;position:static !important;overflow:visible !important}'+" +
+        "'html,body{height:auto !important;min-height:100% !important}';" +
+        "document.head.appendChild(s);" +
+        "})()"
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun AuthorizeWebView(
@@ -195,6 +216,44 @@ private fun AuthorizeWebView(
             WebView(context).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                // Tumblr's page is a React app that serves a blank shell to the
+                // stock WebView user agent. Removing the WebView-only tokens is
+                // the standard compatibility fix; it is the same Chromium
+                // underneath, not a spoof of a different browser.
+                settings.userAgentString = settings.userAgentString
+                    .replace("; wv", "")
+                    .replace("Version/4.0 ", "")
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                // Tumblr's authorize page ships a mobile viewport meta and lays
+                // itself out from it. Without these two the WebView ignores the
+                // meta, computes every container at zero height and paints an
+                // empty navy page even though the consent text is in the DOM.
+                settings.useWideViewPort = true
+                settings.loadWithOverviewMode = true
+
+                // A Compose AndroidView is created at zero size, and a WebView
+                // that loads at 0x0 resolves viewport units against a zero
+                // visual viewport: 100vh stays 0 forever, Tumblr's authorize
+                // page collapses to nothing and paints one navy rectangle. So
+                // wait for the first real layout and only then navigate.
+                viewTreeObserver.addOnGlobalLayoutListener(
+                    object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                        override fun onGlobalLayout() {
+                            if (width > 0 && height > 0) {
+                                viewTreeObserver.removeOnGlobalLayoutListener(this)
+                                loadUrl(url)
+                            }
+                        }
+                    },
+                )
+
+                webChromeClient = object : WebChromeClient() {
+                    override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                        Log.d("EmberWeb", "${message.message()} @${message.lineNumber()}")
+                        return true
+                    }
+                }
+
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(
                         view: WebView,
@@ -207,12 +266,30 @@ private fun AuthorizeWebView(
                         }
                         return false
                     }
+
+                    override fun onPageFinished(view: WebView, url: String) {
+                        Log.d("EmberWeb", "finished $url title=${view.title}")
+                        // This WebView reports a zero-height visual viewport to
+                        // CSS, so 100vh resolves to 0 and Tumblr's authorize card
+                        // collapses. The override replaces the two rules that
+                        // depend on it and leaves everything else alone.
+                        view.evaluateJavascript(LAYOUT_FIX, null)
+                    }
+
+                    override fun onReceivedError(
+                        view: WebView,
+                        request: WebResourceRequest,
+                        error: WebResourceError,
+                    ) {
+                        Log.d("EmberWeb", "error ${error.errorCode} ${error.description} ${request.url}")
+                    }
                 }
-                loadUrl(url)
             }
         },
         update = { view ->
-            if (view.url != url) view.loadUrl(url)
+            // Only navigate from here once the view has real dimensions, for the
+            // same viewport-unit reason as the layout listener above.
+            if (view.width > 0 && view.height > 0 && view.url != url) view.loadUrl(url)
         },
     )
 }
