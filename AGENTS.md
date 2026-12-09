@@ -132,6 +132,17 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
   while the list stays composed underneath, so back slides it away rather than
   swapping abruptly, and the Dashboard/Blog chips cross-slide through
   `AnimatedContent`.
+- Note rows carry an icon for what happened (heart, reblog arrows, bubble, plus)
+  rather than a word, so a long list is readable at a glance.
+- Every blog name on screen is a link: card attribution, reblog generation
+  authors, note rows, and the detail bar. `LocalOpenBlog` in `ui/Navigation.kt`
+  carries that action down the tree, and the home screen answers it by switching
+  to the Blog chip on that blog. There is no back stack yet, so the Dashboard
+  chip is the way back.
+- The detail screen's navigation is a bar pinned to the bottom that disappears
+  as the list scrolls down and returns as it scrolls up, driven by
+  `snapshotFlow` over the list state with a dead zone so finger noise cannot
+  flicker it.
 
 **The blog name has two hyphens.** Her blog is `venus--fire` ("the perceiver",
 about 550 posts). `venus-fire` with one hyphen is a different person's blog with

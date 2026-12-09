@@ -2,6 +2,13 @@ package dev.venus.embr.ui
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,9 +21,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.QuestionAnswer
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,9 +47,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +75,10 @@ import java.util.Locale
  * newest generation of a reblog; this screen is where the whole chain lives.
  * Notes are read-only here. Liking and reblogging write to the account, so they
  * are a separate step rather than something this screen does quietly.
+ *
+ * Navigation lives in a bar pinned to the bottom that retreats as the list
+ * scrolls down and returns as it scrolls up, so the top of the screen is always
+ * content.
  */
 @Composable
 fun PostDetailScreen(
@@ -65,6 +92,7 @@ fun PostDetailScreen(
     BackHandler(onBack = onBack)
     val accent = colours?.accent ?: MaterialTheme.colorScheme.primary
     val context = LocalContext.current
+    val openBlog = LocalOpenBlog.current
 
     var notes by remember(post.idString) { mutableStateOf<List<Note>>(emptyList()) }
     var totalNotes by remember(post.idString) { mutableStateOf(post.noteCount) }
@@ -72,6 +100,27 @@ fun PostDetailScreen(
     var notesState by remember(post.idString) { mutableStateOf<NotesState>(NotesState.Loading) }
     var loadingMore by remember(post.idString) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    val listState = rememberLazyListState()
+    var barVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        var lastIndex = listState.firstVisibleItemIndex
+        var lastOffset = listState.firstVisibleItemScrollOffset
+        snapshotFlow {
+            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            val moved = if (index != lastIndex) {
+                (index - lastIndex) * 400
+            } else {
+                offset - lastOffset
+            }
+            // Small movements are finger noise; only a real drag moves the bar.
+            if (moved > 12) barVisible = false
+            if (moved < -12 || index == 0 && offset < 24) barVisible = true
+            lastIndex = index
+            lastOffset = offset
+        }
+    }
 
     suspend fun loadPage(before: Long?) {
         val page = api.notes(
@@ -94,24 +143,11 @@ fun PostDetailScreen(
         }
     }
 
-    Column(modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TextButton(onClick = onBack) { Text("Back") }
-            Box(Modifier.weight(1f))
-            if (post.postUrl.isNotBlank()) {
-                TextButton(onClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, post.postUrl.toUri())
-                    runCatching { context.startActivity(intent) }
-                }) { Text("Open on Tumblr") }
-            }
-        }
-
+    Box(modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
         ) {
             item {
                 Text(
@@ -119,6 +155,7 @@ fun PostDetailScreen(
                     style = MaterialTheme.typography.titleMedium,
                     color = accent,
                     fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { openBlog(post.blogName) },
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -184,6 +221,7 @@ fun PostDetailScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = accent,
                             fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clickable { openBlog(author) },
                         )
                         Spacer(Modifier.height(4.dp))
                     }
@@ -237,7 +275,7 @@ fun PostDetailScreen(
                 }
 
                 NotesState.Ready -> {
-                    items(notes.size) { index -> NoteRow(notes[index], accent) }
+                    items(notes.size) { index -> NoteRow(notes[index], accent, onOpenBlog = openBlog) }
 
                     when {
                         nextBefore != null -> item {
@@ -273,6 +311,46 @@ fun PostDetailScreen(
                 }
             }
         }
+
+        AnimatedVisibility(
+            visible = barVisible,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+        ) {
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = accent,
+                        )
+                    }
+                    Text(
+                        text = post.blogName,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f).clickable { openBlog(post.blogName) },
+                    )
+                    if (post.postUrl.isNotBlank()) {
+                        IconButton(onClick = {
+                            val intent = Intent(Intent.ACTION_VIEW, post.postUrl.toUri())
+                            runCatching { context.startActivity(intent) }
+                        }) {
+                            Icon(
+                                imageVector = Icons.Filled.OpenInNew,
+                                contentDescription = "Open on Tumblr",
+                                tint = accent,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -282,25 +360,28 @@ private sealed interface NotesState {
     data class Failed(val message: String) : NotesState
 }
 
+/** The icon that says what kind of note this is, at a glance. */
+private fun noteIcon(type: String): ImageVector = when (type) {
+    "like" -> Icons.Filled.Favorite
+    "reblog" -> Icons.Filled.Repeat
+    "reply" -> Icons.Filled.ChatBubble
+    "follow" -> Icons.Filled.PersonAdd
+    "posted" -> Icons.Filled.Add
+    "answer" -> Icons.Filled.QuestionAnswer
+    else -> Icons.Filled.Info
+}
+
 @Composable
-private fun NoteRow(note: Note, accent: Color) {
+private fun NoteRow(note: Note, accent: Color, onOpenBlog: (String) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            text = when (note.type) {
-                "reblog" -> "reblog"
-                "like" -> "liked"
-                "reply" -> "replied"
-                "follow" -> "followed"
-                "posted" -> "posted"
-                "answer" -> "answered"
-                else -> note.type.ifBlank { "note" }
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = accent,
-            modifier = Modifier.width(72.dp),
+        Icon(
+            imageVector = noteIcon(note.type),
+            contentDescription = note.type,
+            tint = accent,
+            modifier = Modifier.width(20.dp).height(20.dp),
         )
         Column(Modifier.weight(1f)) {
             Text(
@@ -308,6 +389,7 @@ private fun NoteRow(note: Note, accent: Color) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Medium,
+                modifier = Modifier.clickable { onOpenBlog(note.blogName) },
             )
             val extra = htmlToText(note.addedText ?: note.replyText ?: note.answer ?: "")
             if (extra.isNotBlank()) {

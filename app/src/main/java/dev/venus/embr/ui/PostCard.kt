@@ -71,11 +71,13 @@ fun PostCard(
             )
             Column(Modifier.padding(start = 12.dp, top = 14.dp, end = 14.dp, bottom = 14.dp)) {
                 if (showBlog && post.blogName.isNotBlank()) {
+                    val openBlog = LocalOpenBlog.current
                     Text(
                         text = post.blogName,
                         style = MaterialTheme.typography.labelMedium,
                         color = accent,
                         fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable { openBlog(post.blogName) },
                     )
                     Spacer(Modifier.height(4.dp))
                 }

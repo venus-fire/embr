@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +39,7 @@ import dev.venus.embr.data.TumblrApi
 import dev.venus.embr.data.TumblrAuth
 import dev.venus.embr.ui.AuthScreen
 import dev.venus.embr.ui.DashboardScreen
+import dev.venus.embr.ui.LocalOpenBlog
 import dev.venus.embr.ui.SignInScreen
 import dev.venus.embr.ui.TimelineScreen
 
@@ -125,8 +127,17 @@ private enum class HomeTab { Dashboard, Blog }
 @Composable
 private fun HomeScreen(api: TumblrApi, session: Session, fallbackBlog: String) {
     var tab by remember { mutableStateOf(HomeTab.Dashboard) }
+    var viewingBlog by remember { mutableStateOf<String?>(null) }
 
-    Column(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(
+        LocalOpenBlog provides { name: String ->
+            if (name.isNotBlank()) {
+                viewingBlog = name
+                tab = HomeTab.Blog
+            }
+        },
+    ) {
+        Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -155,10 +166,11 @@ private fun HomeScreen(api: TumblrApi, session: Session, fallbackBlog: String) {
                 HomeTab.Blog -> TimelineScreen(
                     api = api,
                     session = session,
-                    blog = session.blogName.ifBlank { fallbackBlog },
+                    blog = viewingBlog ?: session.blogName.ifBlank { fallbackBlog },
                     signedInAs = session.userName,
                 )
             }
+        }
         }
     }
 }
