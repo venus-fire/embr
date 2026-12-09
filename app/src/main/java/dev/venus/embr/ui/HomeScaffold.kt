@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
@@ -63,6 +64,10 @@ sealed interface EmbrDestination {
 
     data object Theme : EmbrDestination {
         override val key = "theme"
+    }
+
+    data object Messages : EmbrDestination {
+        override val key = "messages"
     }
 
     data object Likes : EmbrDestination {
@@ -219,6 +224,8 @@ fun HomeScaffold(
                         onBack = { stack.removeAt(stack.lastIndex) },
                     )
 
+                    EmbrDestination.Messages -> MessagesScreen()
+
                     EmbrDestination.Likes -> LikesScreen(
                         api = api,
                         session = session,
@@ -263,6 +270,12 @@ fun HomeScaffold(
                         label = "Activity",
                         selected = current is EmbrDestination.Activity,
                         onClick = { onRootPressed(EmbrDestination.Activity) },
+                    )
+                    BottomItem(
+                        icon = Icons.Filled.Email,
+                        label = "Messages",
+                        selected = current is EmbrDestination.Messages,
+                        onClick = { onRootPressed(EmbrDestination.Messages) },
                     )
                 }
             }

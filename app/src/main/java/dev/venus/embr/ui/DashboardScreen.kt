@@ -70,7 +70,7 @@ fun DashboardScreen(
     var error by remember(session.token) { mutableStateOf<String?>(null) }
     var attempt by remember(session.token) { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
-    val cache = remember(api) { BlogColourCache(api) }
+    val cache = remember(api) { BlogColorCache(api) }
     var openPost by remember(session.token) { mutableStateOf<TumblrPost?>(null) }
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
@@ -210,7 +210,7 @@ fun DashboardScreen(
                     PostCard(
                         post = post,
                         showBlog = true,
-                        colours = cardColours(
+                        colors = cardColors(
                             blog = post.blogName,
                             theme = cache.themeOf(post.blogName),
                             base = MaterialTheme.colorScheme.surfaceVariant,
@@ -261,7 +261,7 @@ fun DashboardScreen(
                 Surface(color = MaterialTheme.colorScheme.background) {
                     PostDetailScreen(
                         post = shown,
-                        colours = cardColours(
+                        colors = cardColors(
                             blog = shown.blogName,
                             theme = cache.themeOf(shown.blogName),
                             base = MaterialTheme.colorScheme.surfaceVariant,

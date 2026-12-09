@@ -81,7 +81,7 @@ fun TimelineScreen(
         mutableStateOf(if (cached.isEmpty()) FeedState.Loading else FeedState.Ready(null, cached, cached.size))
     }
     var attempt by remember(blog) { mutableStateOf(0) }
-    val cache = remember(api) { BlogColourCache(api) }
+    val cache = remember(api) { BlogColorCache(api) }
     var openPost by remember(blog) { mutableStateOf<TumblrPost?>(null) }
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
@@ -202,7 +202,7 @@ fun TimelineScreen(
                 items(current.posts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
                     PostCard(
                         post = post,
-                        colours = cardColours(
+                        colors = cardColors(
                             blog = post.blogName.ifBlank { blog },
                             theme = cache.themeOf(post.blogName.ifBlank { blog }),
                             base = MaterialTheme.colorScheme.surfaceVariant,
@@ -242,7 +242,7 @@ fun TimelineScreen(
                 Surface(color = MaterialTheme.colorScheme.background) {
                     PostDetailScreen(
                         post = shown,
-                        colours = cardColours(
+                        colors = cardColors(
                             blog = shown.blogName.ifBlank { blog },
                             theme = cache.themeOf(shown.blogName.ifBlank { blog }),
                             base = MaterialTheme.colorScheme.surfaceVariant,

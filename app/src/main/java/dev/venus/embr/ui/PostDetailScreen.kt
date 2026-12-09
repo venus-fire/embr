@@ -84,7 +84,7 @@ import java.util.Locale
 @Composable
 fun PostDetailScreen(
     post: TumblrPost,
-    colours: BlogColours?,
+    colors: BlogColors?,
     actions: PostActions? = null,
     api: TumblrApi,
     session: Session,
@@ -92,7 +92,7 @@ fun PostDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
-    val accent = colours?.accent ?: MaterialTheme.colorScheme.primary
+    val accent = colors?.accent ?: MaterialTheme.colorScheme.primary
     val context = LocalContext.current
     val openBlog = LocalOpenBlog.current
 
@@ -185,6 +185,35 @@ fun PostDetailScreen(
                 }
             }
 
+            val trailImages = imagesInHtml(post)
+            if (post.playableVideoUrl.isNotBlank()) {
+                item {
+                    Spacer(Modifier.height(14.dp))
+                    InlineMedia(
+                        url = post.playableVideoUrl,
+                        isVideo = true,
+                        thumbnailUrl = post.thumbnailUrl,
+                        modifier = Modifier.fillMaxWidth().height(320.dp),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+            }
+
+            if (trailImages.isNotEmpty()) {
+                item {
+                    Spacer(Modifier.height(14.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        trailImages.forEach { image ->
+                            InlineMedia(
+                                url = image,
+                                modifier = Modifier.fillMaxWidth().height(320.dp),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
+                    }
+                }
+            }
+
             if (post.photos.isNotEmpty()) {
                 item {
                     Spacer(Modifier.height(14.dp))
@@ -192,11 +221,11 @@ fun PostDetailScreen(
                         post.photos.forEach { photo ->
                             val url = photo.urlAtLeast(720)
                             if (url.isNotBlank()) {
-                                AsyncImage(
-                                    model = url,
+                                InlineMedia(
+                                    url = photo.urlAtLeast(1280),
                                     contentDescription = photo.caption.takeIf { it.isNotBlank() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentScale = ContentScale.FillWidth,
+                                    modifier = Modifier.fillMaxWidth().height(320.dp),
+                                    contentScale = ContentScale.Crop,
                                 )
                                 val caption = htmlToText(photo.caption)
                                 if (caption.isNotBlank()) {

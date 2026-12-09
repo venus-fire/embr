@@ -52,7 +52,7 @@ Space held by the toolchain: `~/.gradle` 1.3 GB, `~/Android/Sdk` 764 MB,
   the app is that the list stays short.
 - `res/xml/data_extraction_rules.xml` excludes the credential and settings
   shared-prefs from cloud backup and device transfer.
-- Theme colours live in Compose, not in `res/values/themes.xml`; the platform
+- Theme colors live in Compose, not in `res/values/themes.xml`; the platform
   theme exists only to keep the splash dark.
 
 ## Authentication
@@ -80,7 +80,7 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
 
 ## What exists
 
-- `MainActivity` sets Embr's colour scheme and hands off to `EmbrRoot`, which
+- `MainActivity` sets Embr's color scheme and hands off to `EmbrRoot`, which
   builds a `TumblrApi` from `BuildConfig` and shows the timeline. With no
   credentials it falls back to a placeholder screen instead of a blank window.
 - `ui/TimelineScreen.kt` is a `LazyColumn` of post cards: date, title, first
@@ -116,11 +116,11 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
 - `MainActivity` shows a Dashboard or Blog chip once signed in. The blog feed
   works with the consumer key alone, so it survives a revoked token.
 
-- `ui/BlogColour.kt` gives each card its colours from the blog that posted it.
+- `ui/BlogColor.kt` gives each card its colors from the blog that posted it.
   Blog themes are published only on `/blog/<name>/info`, never on timeline or
-  dashboard posts, so `BlogColourCache` asks once per blog and remembers the
-  answer for the process. The accent is the blog's link colour, then its title
-  colour, then a stable colour derived from the blog name. Accents are pushed to
+  dashboard posts, so `BlogColorCache` asks once per blog and remembers the
+  answer for the process. The accent is the blog's link color, then its title
+  color, then a stable color derived from the blog name. Accents are pushed to
   a legible luminance and the card body is a solid mix of accent into the base,
   never a translucent tint, because Ember uses no transparency.
 - `ui/PostDetailScreen.kt` opens on any card tap and shows the whole reblog
@@ -162,7 +162,7 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
 - Blog and blog-info requests are signed with the user token whenever there is a
   session. Tumblr hides some blogs from anonymous API access entirely:
   `shadowbignaturals` answers 404 with only the consumer key and returns normally
-  when signed. Card colours come from blog info, so those fail silently on such
+  when signed. Card colors come from blog info, so those fail silently on such
   blogs without this.
 - Emoji arrive as image spans and stringify to U+FFFC, which draws as an empty
   box; `htmlToText` strips that character.
@@ -218,7 +218,7 @@ rm -f m.png s.png
 
 Every output is a fully opaque square with no alpha channel, which the 64px
 Application Page Icon demands. The palette is solid throughout, no tints, so the
-same colours are the app's own theme values.
+same colors are the app's own theme values.
 
 ## Verification
 
@@ -249,7 +249,7 @@ A build counts as good when `assembleDebug` exits 0 and
 
 ### Theming (2026-12-09)
 
-- `data/AppSettings.kt` holds the three appearance controls and the six-colour
+- `data/AppSettings.kt` holds the three appearance controls and the six-color
   palette, persisted in `embr_settings` as ARGB longs. `ThemeRole` is the single
   list of editable roles; a new role added there appears in the picker for free.
 - `ui/EmbrTheme.kt` builds the `ColorScheme` and provides `LocalSettings` and
@@ -260,10 +260,10 @@ A build counts as good when `assembleDebug` exits 0 and
   saturation sliders plus a hex field. The square is two gradient layers, not a
   bitmap, and the marker is drawn on a `Canvas` over them.
 - `ui/ThemeScreen.kt` is pushed as `EmbrDestination.Theme` from Settings >
-  Appearance. Every colour change repaints the app immediately because the
+  Appearance. Every color change repaints the app immediately because the
   settings object is Compose state, not a re-read of SharedPreferences.
-- Per-blog accents are read through `cardColours` / `accentFor` in
-  `BlogColour.kt`, which return the theme's own accent when the toggle is off.
+- Per-blog accents are read through `cardColors` / `accentFor` in
+  `BlogColor.kt`, which return the theme's own accent when the toggle is off.
 
 ### Writes, infinite scroll (2026-12-09)
 
@@ -295,3 +295,19 @@ A build counts as good when `assembleDebug` exits 0 and
   APK.
 - Release steps: bump `versionName`/`versionCode`, `assembleRelease`, tag
   `vX.Y.Z`, `gh release create <tag> app/build/outputs/apk/release/app-release.apk`.
+
+### Media, spelling and messages (2026-12-09)
+
+- `ui/InlineMedia.kt` renders a photo or a video in a card and saves it on long
+  press. Save goes through MediaStore on Android 10+, so **no storage permission
+  is declared**; below 10 it falls back to the app's external downloads folder.
+- Images inside a reblog live in the trail's HTML, not in `photos`. `imagesInHtml`
+  extracts them and drops anything under 64 px wide or tagged as emoji, because
+  Tumblr serves custom emoji as small images.
+- Video playback is a plain `VideoView` swapped in on tap. No Media3 dependency,
+  and no background or autoplay behaviour.
+- American spelling throughout: `Color`, `BlogColors`, `colorsFor`, prefs keys
+  `color_*` and `per_blog_colors`. `AppSettings.migrateLegacyKeys` copies 0.1.0's
+  British-spelled keys once so an upgrade keeps the palette.
+- The Messages tab is a WebView on tumblr.com/messaging. There is still no
+  messaging API; the screen says so, and the second sign-in is the price.

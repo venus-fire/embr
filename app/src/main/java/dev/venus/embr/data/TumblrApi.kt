@@ -298,7 +298,7 @@ class TumblrApi(
             }
         }
 
-    /** Public blog metadata, including the theme colours the cards borrow. */
+    /** Public blog metadata, including the theme colors the cards borrow. */
     suspend fun blogInfo(blog: String, session: Session? = null): BlogInfo = withContext(Dispatchers.IO) {
         val base = "https://api.tumblr.com/v2/blog/$blog/info"
         val builder = base.toHttpUrl().newBuilder()
@@ -404,7 +404,7 @@ data class BlogInfo(
 )
 
 /**
- * The colours a blog chose for its own theme. The API only includes these on
+ * The colors a blog chose for its own theme. The API only includes these on
  * /blog/<name>/info, never on timeline or dashboard posts, which is why the app
  * has to ask per blog and cache the answer.
  */
@@ -432,7 +432,24 @@ data class TumblrPost(
     @SerialName("reblog_key") val reblogKey: String = "",
     val tags: List<String> = emptyList(),
     val photos: List<Photo> = emptyList(),
+    @SerialName("video_url") val videoUrl: String = "",
+    val video: PostVideo? = null,
+    @SerialName("thumbnail_url") val thumbnailUrl: String = "",
+    @SerialName("thumbnail_width") val thumbnailWidth: Int = 0,
+    @SerialName("thumbnail_height") val thumbnailHeight: Int = 0,
     val trail: List<TrailEntry> = emptyList(),
+) {
+    /** The best video URL this post offers, preferring the modern field. */
+    val playableVideoUrl: String
+        get() = video?.url?.takeIf { it.isNotBlank() } ?: videoUrl
+}
+
+@Serializable
+data class PostVideo(
+    val url: String = "",
+    val width: Int = 0,
+    val height: Int = 0,
+    val duration: Int = 0,
 )
 
 /**

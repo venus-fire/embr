@@ -46,7 +46,7 @@ import java.util.Locale
  * One post. Shared by the blog timeline and the dashboard so the two feeds
  * cannot drift apart.
  *
- * Colours come from the blog that posted it: [colours] carries an accent taken
+ * Colors come from the blog that posted it: [colors] carries an accent taken
  * from that blog's own theme and a solid card body mixed from it. The accent
  * runs down the left edge as a spine, which is what makes a scroll of the
  * dashboard readable at a glance.
@@ -56,7 +56,7 @@ import java.util.Locale
 fun PostCard(
     post: TumblrPost,
     showBlog: Boolean = false,
-    colours: BlogColours? = null,
+    colors: BlogColors? = null,
     liked: Boolean = false,
     onLike: (() -> Unit)? = null,
     onDoubleTap: (() -> Unit)? = null,
@@ -64,8 +64,8 @@ fun PostCard(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val accent = colours?.accent ?: MaterialTheme.colorScheme.primary
-    val container = colours?.container ?: MaterialTheme.colorScheme.surfaceVariant
+    val accent = colors?.accent ?: MaterialTheme.colorScheme.primary
+    val container = colors?.container ?: MaterialTheme.colorScheme.surfaceVariant
 
     Card(
         modifier = modifier
@@ -141,17 +141,44 @@ fun PostCard(
                     )
                 }
 
-                post.photos.firstOrNull()?.let { photo ->
+                post.photos.forEach { photo ->
                     val url = photo.urlAtLeast(640)
                     if (url.isNotBlank()) {
                         Spacer(Modifier.height(10.dp))
-                        AsyncImage(
-                            model = url,
+                        InlineMedia(
+                            url = photo.urlAtLeast(1280),
                             contentDescription = photo.caption.takeIf { it.isNotBlank() },
                             modifier = Modifier.fillMaxWidth().height(240.dp),
                             contentScale = ContentScale.Crop,
+                            onClick = onClick,
                         )
                     }
+                }
+
+                // Images inside a reblog chain live in the trail's HTML, not in
+                // `photos`, so a reblogged picture would otherwise be invisible.
+                val trailImages = imagesInHtml(post)
+                for (image in trailImages) {
+                    Spacer(Modifier.height(10.dp))
+                    InlineMedia(
+                        url = image,
+                        modifier = Modifier.fillMaxWidth().height(240.dp),
+                        contentScale = ContentScale.Crop,
+                        onClick = onClick,
+                    )
+                }
+
+                val videoUrl = post.playableVideoUrl
+                if (videoUrl.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    InlineMedia(
+                        url = videoUrl,
+                        isVideo = true,
+                        thumbnailUrl = post.thumbnailUrl
+                            .ifBlank { post.photos.firstOrNull()?.urlAtLeast(640).orEmpty() },
+                        modifier = Modifier.fillMaxWidth().height(240.dp),
+                        contentScale = ContentScale.Crop,
+                    )
                 }
 
                 textBlocks(post).forEachIndexed { index, block ->
@@ -213,6 +240,41 @@ fun PostCard(
             }
         }
     }
+}
+
+/**
+ * Every image a post carries but `photos` does not: the pictures that arrived
+ * inside a reblog's HTML. Emoji spans are filtered out, because Tumblr serves
+ * custom emoji as small images and they would render as post images.
+ */
+internal fun imagesInHtml(post: TumblrPost): List<String> {
+    val html = buildList {
+        add(post.body.orEmpty())
+        add(post.caption.orEmpty())
+        addAll(post.trail.map { it.content })
+    }.joinToString("\n")
+
+    val known = post.photos.mapNotNull { it.originalSize?.url }.toSet()
+    return Regex("<img([^>]*)>", RegexOption.IGNORE_CASE)
+        .findAll(html)
+        .mapNotNull { match ->
+            val attrs = match.groupValues[1]
+            val src = Regex("src=\"([^\"]+)\"", RegexOption.IGNORE_CASE)
+                .find(attrs)?.groupValues?.get(1)
+                ?: return@mapNotNull null
+            val width = Regex("width=\"?(\\d+)", RegexOption.IGNORE_CASE)
+                .find(attrs)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            when {
+                !src.startsWith("http") -> null
+                width in 1..63 -> null
+                src.contains("emoji", ignoreCase = true) -> null
+                known.any { it == src } -> null
+                else -> src
+            }
+        }
+        .distinct()
+        .take(6)
+        .toList()
 }
 
 /**

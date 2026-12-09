@@ -71,7 +71,7 @@ fun LikesScreen(
     var openPost by remember(session.token) { mutableStateOf<TumblrPost?>(null) }
 
     val scope = rememberCoroutineScope()
-    val cache = remember(api) { BlogColourCache(api) }
+    val cache = remember(api) { BlogColorCache(api) }
     val actions = rememberPostActions(api, session)
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
@@ -202,7 +202,7 @@ fun LikesScreen(
                         PostCard(
                             post = post,
                             showBlog = true,
-                            colours = cardColours(
+                            colors = cardColors(
                                 blog = post.blogName,
                                 theme = cache.themeOf(post.blogName),
                                 base = MaterialTheme.colorScheme.surfaceVariant,
@@ -252,7 +252,7 @@ fun LikesScreen(
                 Surface(color = MaterialTheme.colorScheme.background) {
                     PostDetailScreen(
                         post = shown,
-                        colours = cardColours(
+                        colors = cardColors(
                             blog = shown.blogName,
                             theme = cache.themeOf(shown.blogName),
                             base = MaterialTheme.colorScheme.surfaceVariant,

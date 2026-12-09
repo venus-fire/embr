@@ -43,7 +43,7 @@ import dev.venus.embr.data.ThemeRole
 /**
  * Appearance. Three independent controls, in the order they take effect: Material
  * You overrides everything, the palette is used when it is off, and per-blog
- * colours only decide whether a card borrows its accent from its author.
+ * colors only decide whether a card borrows its accent from its author.
  */
 @Composable
 fun ThemeScreen(
@@ -82,11 +82,11 @@ fun ThemeScreen(
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         ) {
-            Label("Colour")
+            Label("Color")
             ToggleRow(
-                title = "Per-blog colours",
+                title = "Per-blog colors",
                 detail = "Cards take their accent from the blog that posted them. " +
-                    "Off means every card uses your accent colour.",
+                    "Off means every card uses your accent color.",
                 checked = settings.perBlogColors,
                 onChange = { settings.perBlogColors = it },
             )
@@ -94,7 +94,7 @@ fun ThemeScreen(
                 title = "Material You",
                 detail = if (materialYouAvailable) {
                     "Uses the palette Android generates from your wallpaper. Overrides the " +
-                        "colours below."
+                        "colors below."
                 } else {
                     "Needs Android 12 or newer; this phone is on Android " +
                         Build.VERSION.RELEASE + "."
@@ -110,7 +110,7 @@ fun ThemeScreen(
                 text = if (settings.materialYou) {
                     "Material You is on, so these are not in use. Turn it off to use them."
                 } else {
-                    "Every colour the app draws comes from this list. Tap one to open the " +
+                    "Every color the app draws comes from this list. Tap one to open the " +
                         "picker or type a hex code."
                 },
                 style = MaterialTheme.typography.labelSmall,
@@ -122,7 +122,7 @@ fun ThemeScreen(
                 PaletteRow(
                     label = role.label,
                     hex = settings.hex(role),
-                    colour = settings.color(role),
+                    color = settings.color(role),
                     onClick = { editing = role },
                 )
             }
@@ -227,7 +227,7 @@ private fun ToggleRow(
 }
 
 @Composable
-private fun PaletteRow(label: String, hex: String, colour: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+private fun PaletteRow(label: String, hex: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -239,7 +239,7 @@ private fun PaletteRow(label: String, hex: String, colour: androidx.compose.ui.g
             Modifier
                 .size(28.dp)
                 .clip(CircleShape)
-                .background(colour)
+                .background(color)
                 .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
         )
         Spacer(Modifier.size(12.dp))

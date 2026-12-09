@@ -40,7 +40,7 @@ import android.graphics.Color as AndroidColor
 
 /**
  * A saturation/brightness square, a hue slider and a hex field, which is the
- * whole of what picking a colour needs. The square is drawn as two gradients
+ * whole of what picking a color needs. The square is drawn as two gradients
  * rather than a bitmap, so there is no image decode and no allocation per frame.
  */
 @Composable
@@ -63,7 +63,7 @@ fun ColorPickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         confirmButton = {
-            TextButton(onClick = { onConfirm(current) }) { Text("Use colour") }
+            TextButton(onClick = { onConfirm(current) }) { Text("Use color") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         text = {

@@ -9,7 +9,7 @@ Tumblr v2 API over OAuth 1.0a, stores nothing on a server, and ships with
 
 ## What it does
 
-- **Dashboard** with infinite scroll, per-blog colours and a pull to refresh.
+- **Dashboard** with infinite scroll, per-blog colors and a pull to refresh.
 - **Any blog**, opened from a post, a tag or an activity row.
 - **My blog**, with a menu of the blogs on your account.
 - **Likes** and **Following**, so your own history is one tap from your blog.
@@ -19,7 +19,7 @@ Tumblr v2 API over OAuth 1.0a, stores nothing on a server, and ships with
   app does. The reblog box takes a comment, which becomes your caption.
 - **Post detail** with the whole reblog chain, the notes list and every author
   named and tappable.
-- **Appearance**: per-blog accents on or off, Material You, or a six-role colour
+- **Appearance**: per-blog accents on or off, Material You, or a six-role color
   palette you can edit with a picker or a hex code.
 
 ## What it deliberately does not do

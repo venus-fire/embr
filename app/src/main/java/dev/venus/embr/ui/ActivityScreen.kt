@@ -82,7 +82,7 @@ fun ActivityScreen(
     modifier: Modifier = Modifier,
 ) {
     val blog = session.blogName.ifBlank { "" }
-    val cache = remember(api) { BlogColourCache(api) }
+    val cache = remember(api) { BlogColorCache(api) }
 
     var feed by remember(blog) { mutableStateOf(AppCache.activity.value) }
     var loading by remember(blog) { mutableStateOf(feed.isEmpty()) }
@@ -267,7 +267,7 @@ fun ActivityScreen(
                 Surface(color = MaterialTheme.colorScheme.background) {
                     PostDetailScreen(
                         post = shown,
-                        colours = cardColours(
+                        colors = cardColors(
                             blog = shown.blogName,
                             theme = cache.themeOf(shown.blogName),
                             base = MaterialTheme.colorScheme.surfaceVariant,

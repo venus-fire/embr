@@ -10,7 +10,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 
 /**
- * The colour roles the app actually uses. Every one of them is editable, and the
+ * The color roles the app actually uses. Every one of them is editable, and the
  * defaults reproduce the original palette so a fresh install looks the same as it
  * always did.
  */
@@ -56,36 +56,54 @@ class AppSettings(context: Context) {
     private val materialYouState = mutableStateOf(prefs.getBoolean(KEY_MATERIAL_YOU, false))
     private val customPaletteState = mutableStateOf(prefs.getBoolean(KEY_CUSTOM, false))
 
-    /** ARGB longs, one per role, so the picker can read them back as colours. */
-    private val colours = mutableStateMapOf<String, Long>()
+    /** ARGB longs, one per role, so the picker can read them back as colors. */
+    private val colors = mutableStateMapOf<String, Long>()
 
     init {
+        // 0.1.0 stored the same settings under British spelling. Carry those
+        // values over once, so an upgrade does not silently reset the palette.
+        migrateLegacyKeys()
         for (role in ThemeRole.entries) {
-            colours[role.key] = prefs.getLong(prefix(role), role.default)
+            colors[role.key] = prefs.getLong(prefix(role), role.default)
         }
     }
 
-    fun color(role: ThemeRole): Color = Color(colours[role.key] ?: role.default)
+    private fun migrateLegacyKeys() {
+        val editor = prefs.edit()
+        val legacyPerBlog = "per_blog_colours"
+        if (prefs.contains(legacyPerBlog) && !prefs.contains(KEY_PER_BLOG)) {
+            editor.putBoolean(KEY_PER_BLOG, prefs.getBoolean(legacyPerBlog, true))
+        }
+        for (role in ThemeRole.entries) {
+            val legacy = "colour_${role.key}"
+            if (prefs.contains(legacy) && !prefs.contains(prefix(role))) {
+                editor.putLong(prefix(role), prefs.getLong(legacy, role.default))
+            }
+        }
+        editor.apply()
+    }
 
-    fun hex(role: ThemeRole): String = String.format("#%06X", (colours[role.key] ?: role.default) and 0xFFFFFF)
+    fun color(role: ThemeRole): Color = Color(colors[role.key] ?: role.default)
+
+    fun hex(role: ThemeRole): String = String.format("#%06X", (colors[role.key] ?: role.default) and 0xFFFFFF)
 
     fun setColor(role: ThemeRole, color: Color) {
         val argb = argbOf(color)
-        colours[role.key] = argb
+        colors[role.key] = argb
         prefs.edit().putLong(prefix(role), argb).apply()
     }
 
     fun resetPalette() {
         val editor = prefs.edit()
         for (role in ThemeRole.entries) {
-            colours[role.key] = role.default
+            colors[role.key] = role.default
             editor.putLong(prefix(role), role.default)
         }
         editor.apply()
         customPalette = false
     }
 
-    /** The Material colour scheme built from the palette. */
+    /** The Material color scheme built from the palette. */
     fun scheme(): ColorScheme {
         val background = color(ThemeRole.Background)
         val text = color(ThemeRole.OnBackground)
@@ -102,10 +120,10 @@ class AppSettings(context: Context) {
         )
     }
 
-    private fun prefix(role: ThemeRole) = "colour_${role.key}"
+    private fun prefix(role: ThemeRole) = "color_${role.key}"
 
     private companion object {
-        const val KEY_PER_BLOG = "per_blog_colours"
+        const val KEY_PER_BLOG = "per_blog_colors"
         const val KEY_MATERIAL_YOU = "material_you"
         const val KEY_CUSTOM = "custom_palette"
     }
@@ -120,6 +138,6 @@ internal fun argbOf(color: Color): Long =
 internal fun luminance(color: Color): Float =
     0.2126f * color.red + 0.7152f * color.green + 0.0722f * color.blue
 
-/** The colour of the dot or spine a card uses when per-blog colours are off. */
+/** The color of the dot or spine a card uses when per-blog colors are off. */
 val themeRoleDefaults: Map<ThemeRole, Color>
     get() = ThemeRole.entries.associateWith { Color(it.default) }

@@ -11,8 +11,8 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/** The two colours a card takes from the blog that posted it. */
-data class BlogColours(
+/** The two colors a card takes from the blog that posted it. */
+data class BlogColors(
     val accent: Color,
     val container: Color,
 )
@@ -22,7 +22,7 @@ data class BlogColours(
  * dashboard posts, so the app asks once per blog and remembers the answer for
  * the life of the process.
  */
-class BlogColourCache(private val api: TumblrApi) {
+class BlogColorCache(private val api: TumblrApi) {
     private val themes = mutableStateMapOf<String, BlogTheme?>()
 
     fun themeOf(blog: String): BlogTheme? = themes[blog]
@@ -38,31 +38,31 @@ class BlogColourCache(private val api: TumblrApi) {
 /**
  * Turns a blog's own theme into something legible on Ember's dark surface.
  *
- * The blog's link colour is the accent, because that is the colour its author
- * picked to stand out against their own background, and the title colour is the
+ * The blog's link color is the accent, because that is the color its author
+ * picked to stand out against their own background, and the title color is the
  * fallback. Both are then pushed to a luminance that reads on near-black, and
  * the card body is a solid mix of the accent into the card base rather than a
  * translucent tint, since Ember uses no transparency anywhere.
  */
 @Composable
-fun cardColours(blog: String, theme: BlogTheme?, base: Color): BlogColours? =
-    if (LocalPerBlogColors.current) coloursFor(blog, theme, base) else null
+fun cardColors(blog: String, theme: BlogTheme?, base: Color): BlogColors? =
+    if (LocalPerBlogColors.current) colorsFor(blog, theme, base) else null
 
 /** The accent used for a single icon or dot, with the same toggle applied. */
 @Composable
 fun accentFor(blog: String, theme: BlogTheme?, base: Color): Color =
     if (LocalPerBlogColors.current) {
-        coloursFor(blog, theme, base).accent
+        colorsFor(blog, theme, base).accent
     } else {
         MaterialTheme.colorScheme.primary
     }
 
-fun coloursFor(blog: String, theme: BlogTheme?, base: Color): BlogColours {
+fun colorsFor(blog: String, theme: BlogTheme?, base: Color): BlogColors {
     val chosen = theme?.linkColor?.let(::parseBlogHex)
         ?: theme?.titleColor?.let(::parseBlogHex)
-        ?: colourFromName(blog)
+        ?: colorFromName(blog)
     val accent = legible(chosen)
-    return BlogColours(accent = accent, container = mix(base, accent, 0.16f))
+    return BlogColors(accent = accent, container = mix(base, accent, 0.16f))
 }
 
 private fun parseBlogHex(value: String): Color? {
@@ -80,17 +80,17 @@ private fun parseBlogHex(value: String): Color? {
     )
 }
 
-/** Saturate, then lift, until the colour reads against a dark background. */
-private fun legible(colour: Color): Color {
-    val highest = max(colour.red, max(colour.green, colour.blue))
-    val lowest = min(colour.red, min(colour.green, colour.blue))
+/** Saturate, then lift, until the color reads against a dark background. */
+private fun legible(color: Color): Color {
+    val highest = max(color.red, max(color.green, color.blue))
+    val lowest = min(color.red, min(color.green, color.blue))
     // A near-grey is somebody's "white" or "black" theme text, not a hue.
     if (highest - lowest < 0.10f) return Color(0.78f, 0.78f, 0.82f)
 
     val scale = if (highest > 0f) 1f / highest else 1f
-    var red = (colour.red * scale).coerceIn(0f, 1f)
-    var green = (colour.green * scale).coerceIn(0f, 1f)
-    var blue = (colour.blue * scale).coerceIn(0f, 1f)
+    var red = (color.red * scale).coerceIn(0f, 1f)
+    var green = (color.green * scale).coerceIn(0f, 1f)
+    var blue = (color.blue * scale).coerceIn(0f, 1f)
 
     var luminance = 0.2126f * red + 0.7152f * green + 0.0722f * blue
     if (luminance < 0.45f) {
@@ -110,8 +110,8 @@ private fun legible(colour: Color): Color {
     return Color(red.coerceIn(0f, 1f), green.coerceIn(0f, 1f), blue.coerceIn(0f, 1f))
 }
 
-/** Stable colour for a blog with no theme set, so the same blog always matches. */
-private fun colourFromName(name: String): Color {
+/** Stable color for a blog with no theme set, so the same blog always matches. */
+private fun colorFromName(name: String): Color {
     val hash = abs(name.hashCode())
     val hue = ((hash % 360).toFloat()) / 360f
     return hsl(hue, saturation = 0.55f, light = 0.62f)

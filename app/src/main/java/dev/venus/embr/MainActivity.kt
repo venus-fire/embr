@@ -29,7 +29,7 @@ import dev.venus.embr.ui.HomeScaffold
 import dev.venus.embr.ui.SignInScreen
 
 /**
- * Embr's palette, solid colours only. Text and background come from here so
+ * Embr's palette, solid colors only. Text and background come from here so
  * nothing draws at the platform default, which is a dark grey that vanishes on
  * a near-black surface.
  */

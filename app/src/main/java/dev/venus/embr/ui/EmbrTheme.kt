@@ -21,7 +21,7 @@ val LocalPerBlogColors = compositionLocalOf { true }
 /**
  * The app theme. Material You wins when it is switched on and the phone has it;
  * otherwise the theme is the palette from settings, which starts as the original
- * Embr colours.
+ * Embr colors.
  */
 @Composable
 fun EmbrTheme(settings: AppSettings, content: @Composable () -> Unit) {

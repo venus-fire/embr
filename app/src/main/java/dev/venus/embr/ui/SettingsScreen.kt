@@ -74,7 +74,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(12.dp))
             SectionTitle("Appearance")
             Text(
-                text = "Colours, per-blog accents, Material You",
+                text = "Colors, per-blog accents, Material You",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier
