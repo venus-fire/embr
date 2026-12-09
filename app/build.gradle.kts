@@ -17,6 +17,15 @@ val secrets = Properties().apply {
 }
 fun secret(key: String): String = secrets.getProperty(key, "")
 
+// Release signing. The keystore and its password live beside secret.properties,
+// both gitignored, because a sideloaded app only upgrades over itself if the
+// signature matches. Losing embr-release.jks means uninstalling before the next
+// install, so it is the one file here worth backing up.
+val keystoreFile = rootProject.file("keystore.properties")
+val keystore = Properties().apply {
+    if (keystoreFile.exists()) keystoreFile.inputStream().use { load(it) }
+}
+
 android {
     namespace = "dev.venus.embr"
     compileSdk = 36
@@ -34,14 +43,29 @@ android {
         buildConfigField("String", "TUMBLR_BLOG", "\"${secret("tumblr.blog")}\"")
     }
 
+    signingConfigs {
+        if (keystoreFile.exists()) {
+            create("release") {
+                storeFile = rootProject.file(keystore.getProperty("storeFile"))
+                storePassword = keystore.getProperty("storePassword")
+                keyAlias = keystore.getProperty("keyAlias")
+                keyPassword = keystore.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
         }
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Minifying is deferred until the serialization keep-rules have been
+            // proven against a release build: R8 renaming @Serializable models
+            // fails at runtime, not at build time.
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

@@ -12,3 +12,7 @@ secret.properties
 .idea/
 *.iml
 .DS_Store
+
+# release signing
+keystore.properties
+*.jks

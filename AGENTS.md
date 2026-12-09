@@ -175,10 +175,10 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
   logged-in browser session, and shipping that cookie would hand the app full
   account control and break the moment she logs out. DMs are not implemented.
 
-**The blog name has two hyphens.** Her blog is `venus--fire` ("the perceiver",
-about 550 posts). `venus-fire` with one hyphen is a different person's blog with
-a different title and 2805 posts, and pointing the app at it was a real
-confusion worth avoiding again.
+**Blog names are exact.** Tumblr treats `a--b` and `a-b` as different accounts,
+and a single-hyphen typo points the app at a stranger's blog. Read the name from
+`user/info` rather than typing it, and keep `tumblr.blog` in `secret.properties`
+authoritative.
 
 Body text goes through `Html.fromHtml`, which flattens formatting and drops
 images embedded in a text post. Photos attached to a post render through Coil.
