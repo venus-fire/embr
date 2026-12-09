@@ -123,7 +123,7 @@ fun FollowingScreen(
             refreshing = true
             attempt++
         },
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().revealNavBarOnPull(),
     ) {
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

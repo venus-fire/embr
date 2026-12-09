@@ -185,69 +185,23 @@ fun PostDetailScreen(
                 }
             }
 
-            val trailImages = imagesInHtml(post)
-            if (post.playableVideoUrl.isNotBlank()) {
-                item {
-                    Spacer(Modifier.height(14.dp))
-                    InlineMedia(
-                        url = post.playableVideoUrl,
-                        isVideo = true,
-                        thumbnailUrl = post.thumbnailUrl,
-                        width = post.video?.width ?: post.thumbnailWidth,
-                        height = post.video?.height ?: post.thumbnailHeight,
-                    )
-                }
-            }
-
-            if (trailImages.isNotEmpty()) {
+            val images = postImages(post)
+            if (images.isNotEmpty()) {
                 item {
                     Spacer(Modifier.height(14.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        trailImages.forEach { image ->
-                            InlineMedia(
-                                url = image.url,
-                                width = image.width,
-                                height = image.height,
-                            )
+                        images.forEachIndexed { index, image ->
+                            InlineImage(image = image, images = images, index = index)
                         }
                     }
                 }
             }
 
-            if (post.playableAudioUrl.isNotBlank()) {
+            val video = postVideo(post)
+            if (video != null) {
                 item {
                     Spacer(Modifier.height(14.dp))
-                    AudioPostCard(
-                        post = post,
-                        accent = colors?.accent ?: MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-
-            if (post.photos.isNotEmpty()) {
-                item {
-                    Spacer(Modifier.height(14.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        post.photos.forEach { photo ->
-                            val url = photo.urlAtLeast(720)
-                            if (url.isNotBlank()) {
-                                InlineMedia(
-                                    url = photo.urlAtLeast(1280),
-                                    width = photo.widthOf(photo.urlAtLeast(1280)),
-                                    height = photo.heightOf(photo.urlAtLeast(1280)),
-                                    contentDescription = photo.caption.takeIf { it.isNotBlank() },
-                                )
-                                val caption = htmlToText(photo.caption)
-                                if (caption.isNotBlank()) {
-                                    Text(
-                                        text = caption,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    InlineVideo(video = video)
                 }
             }
 

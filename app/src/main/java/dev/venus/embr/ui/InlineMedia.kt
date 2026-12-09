@@ -11,9 +11,9 @@ import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,6 +40,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,10 +50,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -174,168 +180,267 @@ private fun rememberSaver(): (String, Boolean, Boolean) -> Unit {
 }
 
 /**
- * An image or a video inside a post.
- *
- * Tapping a photo opens it full screen where it can be pinched and panned,
- * tapping a video plays it in place, and holding either one saves it to
- * Downloads. [width] and [height] come from the post when Tumblr supplies them,
- * which is what makes an image fit the window rather than a fixed crop.
+ * An image inside a post. It sizes itself from the picture's own dimensions so
+ * it is never stretched or cropped, gets cut short with a prompt when it is
+ * taller than most of the screen, and opens a full screen viewer on tap that
+ * can swipe through every image in the post.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun InlineMedia(
-    url: String,
-    isVideo: Boolean = false,
-    thumbnailUrl: String = "",
-    width: Int = 0,
-    height: Int = 0,
+fun InlineImage(
+    image: MediaRef,
+    images: List<MediaRef>,
+    index: Int,
     modifier: Modifier = Modifier,
-    contentDescription: String? = null,
-    onClick: (() -> Unit)? = null,
 ) {
-    var playing by remember(url) { mutableStateOf(false) }
-    var showViewer by remember(url) { mutableStateOf(false) }
+    var showViewer by remember(image.url) { mutableStateOf(false) }
     val save = rememberSaver()
+    val config = LocalConfiguration.current
+    val availableWidth = (config.screenWidthDp.dp - 56.dp).coerceAtLeast(140.dp)
+    val maxHeight = config.screenHeightDp.dp * 0.62f
+
+    val naturalHeight = if (image.width > 0 && image.height > 0) {
+        availableWidth / (image.width.toFloat() / image.height.toFloat())
+    } else {
+        availableWidth * 0.75f
+    }
+    val capped = naturalHeight > maxHeight
+    val height = if (capped) maxHeight else naturalHeight
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (!isVideo && width > 0 && height > 0) {
-                    Modifier.aspectRatio(width.toFloat() / height.toFloat().coerceAtLeast(1f))
-                } else {
-                    Modifier
-                }
+            .height(height)
+            .clip(RoundedCornerShape(10.dp))
+            .combinedClickable(
+                onClick = { showViewer = true },
+                onLongClick = { save(image.url, false, false) },
+            ),
+    ) {
+        AsyncImage(
+            model = image.url,
+            contentDescription = image.caption.takeIf { it.isNotBlank() },
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.FillWidth,
+        )
+
+        if (capped) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))
+                        )
+                    ),
             )
+            Text(
+                text = "Tap to see the whole image",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 10.dp),
+            )
+        }
+
+        if (images.size > 1) {
+            Text(
+                text = "${index + 1}/${images.size}",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+    }
+
+    if (showViewer) {
+        ImageViewer(images = images, start = index) { showViewer = false }
+    }
+}
+
+/**
+ * A video in a card. An mp4 plays in place. An embedded player has no file
+ * behind it, so its thumbnail is shown and tapping it opens the post.
+ */
+@Composable
+fun InlineVideo(
+    video: VideoRef,
+    modifier: Modifier = Modifier,
+    onOpenPost: (() -> Unit)? = null,
+) {
+    var playing by remember(video.url) { mutableStateOf(false) }
+    val save = rememberSaver()
+    val config = LocalConfiguration.current
+    val availableWidth = (config.screenWidthDp.dp - 56.dp).coerceAtLeast(140.dp)
+    val maxHeight = config.screenHeightDp.dp * 0.62f
+    val ratio = if (video.width > 0 && video.height > 0) {
+        video.width.toFloat() / video.height.toFloat()
+    } else {
+        16f / 9f
+    }
+    val height = (availableWidth / ratio).coerceAtMost(maxHeight)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
             .clip(RoundedCornerShape(10.dp))
             .combinedClickable(
                 onClick = {
-                    when {
-                        isVideo -> playing = true
-                        else -> showViewer = true
-                    }
+                    if (video.isPlayable) playing = true else onOpenPost?.invoke()
                 },
-                onLongClick = { save(url, isVideo, false) },
+                onLongClick = {
+                    if (video.isPlayable) save(video.url, true, false)
+                },
             ),
     ) {
-        if (isVideo && playing) {
+        if (playing && video.isPlayable) {
             AndroidView(
                 factory = { ctx ->
                     android.widget.VideoView(ctx).apply {
-                        setVideoURI(Uri.parse(url))
+                        setVideoURI(Uri.parse(video.url))
                         val controller = android.widget.MediaController(ctx)
                         controller.setAnchorView(this)
                         setMediaController(controller)
                         start()
                     }
                 },
-                modifier = Modifier.fillMaxWidth().fillMaxSize(),
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
             AsyncImage(
-                model = if (isVideo && thumbnailUrl.isNotBlank()) thumbnailUrl else url,
-                contentDescription = contentDescription,
+                model = video.thumbnailUrl.ifBlank { video.url },
+                contentDescription = "Video",
                 modifier = Modifier.fillMaxSize(),
-                contentScale = if (isVideo) ContentScale.Crop else ContentScale.FillWidth,
+                contentScale = ContentScale.Crop,
             )
-            if (isVideo) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(56.dp)
-                        .background(Color.Black.copy(alpha = 0.55f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = "Play",
-                        tint = Color.White,
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(56.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = "Play",
+                    tint = Color.White,
+                    modifier = Modifier.size(32.dp),
+                )
             }
         }
-    }
-
-    if (showViewer) {
-        ImageViewer(url = url, description = contentDescription) { showViewer = false }
     }
 }
 
 /**
- * Full screen image: pinch to zoom, drag to pan, double tap to snap between fit
- * and 2.5x, and holding it saves it.
+ * Full screen viewer. Every image in the post is a page: swipe sideways to move
+ * between them, swipe down to close, double tap to zoom, drag to pan while
+ * zoomed, and hold to save.
  */
 @Composable
-fun ImageViewer(url: String, description: String?, onClose: () -> Unit) {
+fun ImageViewer(images: List<MediaRef>, start: Int, onClose: () -> Unit) {
+    if (images.isEmpty()) return
+    val pagerState = rememberPagerState(
+        initialPage = start.coerceIn(0, images.lastIndex),
+        pageCount = { images.size },
+    )
+    var dragY by remember { mutableStateOf(0f) }
     var scale by remember { mutableStateOf(1f) }
     var offsetX by remember { mutableStateOf(0f) }
     var offsetY by remember { mutableStateOf(0f) }
     val save = rememberSaver()
 
-    val transformable = rememberTransformableState { zoomChange, panChange, _ ->
-        scale = (scale * zoomChange).coerceIn(1f, 5f)
-        if (scale > 1f) {
-            offsetX += panChange.x
-            offsetY += panChange.y
-        } else {
-            offsetX = 0f
-            offsetY = 0f
-        }
-    }
-
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            AsyncImage(
-                model = url,
-                contentDescription = description,
-                contentScale = ContentScale.Fit,
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = (1f - dragY / 1400f).coerceIn(0.4f, 1f)))
+                .pointerInput(pagerState.currentPage, scale) {
+                    if (scale > 1f) {
+                        detectDragGestures { change, pan ->
+                            offsetX += pan.x
+                            offsetY += pan.y
+                            change.consume()
+                        }
+                    } else {
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                if (dragY > 180f) onClose() else dragY = 0f
+                            },
+                            onDragCancel = { dragY = 0f },
+                            onVerticalDrag = { change, dragAmount ->
+                                dragY = (dragY + dragAmount).coerceAtLeast(0f)
+                                change.consume()
+                            },
+                        )
+                    }
+                },
+        ) {
+            HorizontalPager(
+                state = pagerState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer(
-                        scaleX = scale,
-                        scaleY = scale,
-                        translationX = offsetX,
-                        translationY = offsetY,
-                    )
-                    .transformable(transformable)
-                    .pointerInput(url) {
-                        detectTapGestures(
-                            onDoubleTap = {
-                                if (scale > 1f) {
-                                    scale = 1f
-                                    offsetX = 0f
-                                    offsetY = 0f
-                                } else {
-                                    scale = 2.5f
-                                }
-                            },
-                            onLongPress = { save(url, false, false) },
-                        )
-                    },
-            )
+                    .graphicsLayer { translationY = dragY },
+            ) { page ->
+                AsyncImage(
+                    model = images[page].url,
+                    contentDescription = images[page].caption.takeIf { it.isNotBlank() },
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = offsetX
+                            translationY = offsetY
+                        }
+                        .pointerInput(images[page].url, scale) {
+                            detectTapGestures(
+                                onDoubleTap = {
+                                    if (scale > 1f) {
+                                        scale = 1f
+                                        offsetX = 0f
+                                        offsetY = 0f
+                                    } else {
+                                        scale = 2.5f
+                                    }
+                                },
+                                onLongPress = { save(images[page].url, false, false) },
+                            )
+                        },
+                )
+            }
 
             IconButton(
                 onClick = onClose,
                 modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = "Close",
-                    tint = Color.White,
-                )
+                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
             }
             IconButton(
-                onClick = { save(url, false, false) },
+                onClick = { save(images[pagerState.currentPage].url, false, false) },
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Download,
-                    contentDescription = "Save image",
-                    tint = Color.White,
+                Icon(Icons.Filled.Download, contentDescription = "Save image", tint = Color.White)
+            }
+            if (images.size > 1) {
+                Text(
+                    text = "${pagerState.currentPage + 1} of ${images.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 24.dp),
                 )
             }
         }

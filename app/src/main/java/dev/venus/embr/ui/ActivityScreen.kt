@@ -153,7 +153,7 @@ fun ActivityScreen(
                 refreshing = true
                 attempt++
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().revealNavBarOnPull(),
         ) {
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

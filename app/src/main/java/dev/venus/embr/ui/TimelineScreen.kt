@@ -155,7 +155,7 @@ fun TimelineScreen(
                 refreshing = true
                 attempt++
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().revealNavBarOnPull(),
         ) {
         when (val current = state) {
             is FeedState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

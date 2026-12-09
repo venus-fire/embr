@@ -335,3 +335,25 @@ A build counts as good when `assembleDebug` exits 0 and
   `sendReblog`, which used to hardcode the session's blog.
 - The navigation bar hides while scrolling down and returns on the way up,
   driven by `LocalHideNavBar` from `TrackTopLevelScroll`.
+
+### Media pipeline rewrite (2026-12-09, 0.4.0)
+
+- `ui/PostMedia.kt` is now the only place media is extracted. `postImages` reads
+  `photos` first, then images from `trail` (or from `body` only when there is no
+  trail, because body is the trail flattened) and dedupes by file name. Reading
+  all three sources is what made every image appear twice.
+- `postVideo` returns an mp4 when the post has `video_url`, and otherwise a
+  thumbnail-only `VideoRef` for embedded players (YouTube, Instagram). An embed
+  has no file behind it, so tapping opens the post.
+- Inline images size from the picture's own dimensions against the screen width,
+  are capped at 62 percent of the screen height, and when capped show a gradient
+  with "Tap to see the whole image".
+- `ImageViewer` is a `HorizontalPager` over every image in the post: swipe
+  sideways between them, swipe down past 180 px to close, double tap to zoom,
+  drag to pan, hold to save.
+- `Modifier.revealNavBarOnPull` is a `NestedScrollConnection`: a downward drag
+  reveals the bar before `PullToRefreshBox` takes the gesture over.
+- Settings > Clear cache now deletes `filesDir/embr-cache.json` and the theme
+  map as well as the in-memory feeds.
+- `PostMediaTest` covers the four shapes that cost time here: mp4 video, embed
+  video, the same image arriving twice, and a photo set keeping both pictures.

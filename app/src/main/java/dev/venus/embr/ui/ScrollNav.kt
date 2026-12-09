@@ -1,12 +1,32 @@
 package dev.venus.embr.ui
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import dev.venus.embr.data.AudioPlayer
+
+/**
+ * Pulling down at the top of a feed brings the navigation bar back before the
+ * refresh indicator takes over, so the two movements are one gesture instead of
+ * two competing ones.
+ */
+@Composable
+fun Modifier.revealNavBarOnPull(): Modifier {
+    val hideBar = LocalHideNavBar.current
+    return this.nestedScroll(object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (available.y > 0f) hideBar(false)
+            return Offset.Zero
+        }
+    })
+}
 
 /** Asks the shell to hide the navigation bar while the user scrolls down. */
 val LocalHideNavBar = compositionLocalOf<(Boolean) -> Unit> { {} }

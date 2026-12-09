@@ -20,12 +20,17 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.venus.embr.BuildConfig
 import dev.venus.embr.data.AppCache
+import dev.venus.embr.data.CacheStore
+import dev.venus.embr.data.ThemeCache
+import kotlinx.coroutines.launch
 import dev.venus.embr.data.Session
 
 /**
@@ -42,6 +47,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     Column(modifier.fillMaxSize()) {
         Row(
@@ -101,9 +108,9 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
-                        AppCache.dashboard.value = emptyList()
-                        AppCache.activity.value = emptyList()
-                        AppCache.timelines.clear()
+                        AppCache.clear()
+                        ThemeCache.themes.clear()
+                        scope.launch { CacheStore(context).clear() }
                     }
                     .padding(vertical = 10.dp),
             )

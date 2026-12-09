@@ -30,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -142,41 +143,16 @@ fun PostCard(
                     )
                 }
 
-                post.photos.forEach { photo ->
-                    val url = photo.urlAtLeast(1280)
-                    if (url.isNotBlank()) {
-                        Spacer(Modifier.height(10.dp))
-                        InlineMedia(
-                            url = url,
-                            width = photo.widthOf(url),
-                            height = photo.heightOf(url),
-                            contentDescription = photo.caption.takeIf { it.isNotBlank() },
-                        )
-                    }
+                val images = remember(post.idString, post.id) { postImages(post) }
+                images.forEachIndexed { index, image ->
+                    Spacer(Modifier.height(10.dp))
+                    InlineImage(image = image, images = images, index = index)
                 }
 
-                // Images inside a reblog chain live in the trail's HTML, not in
-                // `photos`, so a reblogged picture would otherwise be invisible.
-                for (image in imagesInHtml(post)) {
+                val video = remember(post.idString, post.id) { postVideo(post) }
+                if (video != null) {
                     Spacer(Modifier.height(10.dp))
-                    InlineMedia(
-                        url = image.url,
-                        width = image.width,
-                        height = image.height,
-                    )
-                }
-
-                val videoUrl = post.playableVideoUrl
-                if (videoUrl.isNotBlank()) {
-                    Spacer(Modifier.height(10.dp))
-                    InlineMedia(
-                        url = videoUrl,
-                        isVideo = true,
-                        thumbnailUrl = post.thumbnailUrl
-                            .ifBlank { post.photos.firstOrNull()?.urlAtLeast(640).orEmpty() },
-                        width = post.video?.width ?: post.thumbnailWidth,
-                        height = post.video?.height ?: post.thumbnailHeight,
-                    )
+                    InlineVideo(video = video, onOpenPost = onClick)
                 }
 
                 if (post.playableAudioUrl.isNotBlank()) {
@@ -256,40 +232,6 @@ fun PostCard(
  * inside a reblog's HTML. Emoji spans are filtered out, because Tumblr serves
  * custom emoji as small images and they would render as post images.
  */
-data class TrailImage(val url: String, val width: Int, val height: Int)
-
-internal fun imagesInHtml(post: TumblrPost): List<TrailImage> {
-    val html = buildList {
-        add(post.body.orEmpty())
-        add(post.caption.orEmpty())
-        addAll(post.trail.map { it.content })
-    }.joinToString("\n")
-
-    val known = post.photos.mapNotNull { it.originalSize?.url }.toSet()
-    return Regex("<img([^>]*)>", RegexOption.IGNORE_CASE)
-        .findAll(html)
-        .mapNotNull { match ->
-            val attrs = match.groupValues[1]
-            val src = Regex("src=\"([^\"]+)\"", RegexOption.IGNORE_CASE)
-                .find(attrs)?.groupValues?.get(1)
-                ?: return@mapNotNull null
-            val width = Regex("width=\"?(\\d+)", RegexOption.IGNORE_CASE)
-                .find(attrs)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            val height = Regex("height=\"?(\\d+)", RegexOption.IGNORE_CASE)
-                .find(attrs)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            when {
-                !src.startsWith("http") -> null
-                width in 1..63 -> null
-                src.contains("emoji", ignoreCase = true) -> null
-                known.any { it == src } -> null
-                else -> TrailImage(src, width, height)
-            }
-        }
-        .distinct()
-        .take(6)
-        .toList()
-}
-
 /**
  * The text to show for a post. On a reblog, the flattened `body` is the whole
  * chain with bare usernames between the parts, so it reads as a column of names
