@@ -279,3 +279,19 @@ A build counts as good when `assembleDebug` exits 0 and
   comes into view (`snapshotFlow` on `listState.layoutInfo`), with the button
   still there as a fallback. The dashboard dedupes by post id, because Tumblr's
   offset paging can repeat an item across a page boundary.
+
+### Releases (2026-12-09)
+
+- The repo is public at github.com/venus-fire/embr, default branch `master`.
+- `:app:assembleRelease` signs with `embr-release.jks` using credentials in
+  `keystore.properties`; both are gitignored and mode 600. **Losing the keystore
+  means the next APK will not install over the old one** and the app has to be
+  uninstalled first, so it is the one file here to back up.
+- Debug builds use the machine's debug key, which does not match the release
+  key. Moving a phone from a debug install to a release build needs one
+  uninstall, and that wipes the OAuth token.
+- Minifying is off. R8 renaming `@Serializable` models fails at runtime rather
+  than at build time, so it stays off until keep-rules are tested on a release
+  APK.
+- Release steps: bump `versionName`/`versionCode`, `assembleRelease`, tag
+  `vX.Y.Z`, `gh release create <tag> app/build/outputs/apk/release/app-release.apk`.
