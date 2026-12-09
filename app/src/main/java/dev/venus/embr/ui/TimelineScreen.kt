@@ -15,9 +15,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -44,11 +48,14 @@ private sealed interface FeedState {
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun TimelineScreen(
     api: TumblrApi,
     session: Session,
     blog: String,
     signedInAs: String = "",
+    listState: LazyListState = rememberLazyListState(),
+    titleFallback: String = "",
     modifier: Modifier = Modifier,
 ) {
     var state by remember(blog) {
@@ -60,6 +67,9 @@ fun TimelineScreen(
     var openPost by remember(blog) { mutableStateOf<TumblrPost?>(null) }
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
+
+    var refreshing by remember(blog) { mutableStateOf(false) }
+    LaunchedEffect(state) { if (state !is FeedState.Loading) refreshing = false }
 
     LaunchedEffect(blog) { cache.load(listOf(blog), session) }
 
@@ -80,6 +90,14 @@ fun TimelineScreen(
     }
 
     Box(modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
+                refreshing = true
+                attempt++
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
         when (val current = state) {
             is FeedState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -106,11 +124,12 @@ fun TimelineScreen(
             }
 
             is FeedState.Ready -> LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item { BlogHeader(current.blog, current.total, signedInAs) }
+                item { BlogHeader(current.blog, current.total, signedInAs, titleFallback.ifBlank { blog }) }
                 items(current.posts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
                     PostCard(
                         post = post,
@@ -123,6 +142,7 @@ fun TimelineScreen(
                     )
                 }
             }
+        }
         }
 
         val detail = openPost
@@ -155,10 +175,12 @@ fun TimelineScreen(
 }
 
 @Composable
-fun BlogHeader(blog: BlogInfo?, total: Int, signedInAs: String) {
+fun BlogHeader(blog: BlogInfo?, total: Int, signedInAs: String, fallbackName: String = "") {
     Column(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp)) {
         Text(
-            text = blog?.title?.ifBlank { null } ?: blog?.name.orEmpty(),
+            text = blog?.title?.ifBlank { null }
+                ?: blog?.name?.ifBlank { null }
+                ?: fallbackName,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
         )

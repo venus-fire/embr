@@ -225,3 +225,24 @@ same colours are the app's own theme values.
 A build counts as good when `assembleDebug` exits 0 and
 `aapt2 dump badging app-debug.apk` shows only INTERNET plus AGP's injected
 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
+
+### Screens, shell and refresh (2026-12-09)
+
+- `HomeScaffold` owns a stack of `EmbrDestination` (Dashboard, MyBlog, Activity,
+  Settings, Blog(name)) and one `LazyListState` per destination key, held in a
+  map so each tab keeps its scroll position.
+- Tapping the bottom-bar entry you are already on behaves like the big apps:
+  scrolled away → animate to the top and remember the offset; already at the top
+  → jump back to the remembered offset.
+- All three feeds are wrapped in `PullToRefreshBox` (material3 1.3, experimental).
+  Refresh works by incrementing `attempt`; the cache check only applies when
+  `attempt == 0`, so a pull always refetches.
+- `TimelineScreen` takes `titleFallback`, used when the cached page arrives
+  without `BlogInfo` (a cached timeline has a null blog). Without the fallback
+  the header is blank on a cached load.
+- `SettingsScreen` is real: account, cache size, clear cache, version, sign out.
+  Sign out clears `CredentialStore` and drops the session in `MainActivity`; it
+  does not revoke the token at Tumblr, and the screen says so.
+- Activity rows put the blog name and relative time on line one and the verb on
+  line two. Sharing one line let a long blog name wrap the verb into a stranded
+  two-word column.

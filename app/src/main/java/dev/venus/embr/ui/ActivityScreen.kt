@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubble
@@ -30,6 +32,8 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import dev.venus.embr.data.ActivityItem
@@ -68,9 +73,11 @@ import java.util.concurrent.TimeUnit
  * app's Activity tab. Rollups are on, so fifty likes arrive as one line.
  */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun ActivityScreen(
     api: TumblrApi,
     session: Session,
+    listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier,
 ) {
     val blog = session.blogName.ifBlank { "" }
@@ -87,6 +94,9 @@ fun ActivityScreen(
     val scope = rememberCoroutineScope()
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
+
+    var refreshing by remember(blog) { mutableStateOf(false) }
+    LaunchedEffect(loading) { if (!loading) refreshing = false }
 
     LaunchedEffect(blog, attempt) {
         if (blog.isBlank()) {
@@ -113,6 +123,14 @@ fun ActivityScreen(
     }
 
     Box(modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
+                refreshing = true
+                attempt++
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -139,9 +157,9 @@ fun ActivityScreen(
             }
 
             else -> LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 item {
                     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
@@ -162,6 +180,7 @@ fun ActivityScreen(
 
                 items(feed.size) { index ->
                     val item = feed[index]
+                    Column {
                     ActivityRow(
                         item = item,
                         accent = coloursFor(
@@ -182,6 +201,10 @@ fun ActivityScreen(
                             }
                         },
                     )
+                    if (index < feed.size - 1) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    }
+                    }
                 }
 
                 item {
@@ -215,6 +238,7 @@ fun ActivityScreen(
                     }
                 }
             }
+        }
         }
 
         val detail = openPost
@@ -281,7 +305,7 @@ private fun ActivityRow(
 ) {
     val openBlog = LocalOpenBlog.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clickable { onClick() },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).clickable { onClick() },
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -301,13 +325,20 @@ private fun ActivityRow(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable { openBlog(item.fromBlog) },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clickable { openBlog(item.fromBlog) },
                     )
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(8.dp))
                 }
                 Text(
-                    text = activityText(item),
-                    style = MaterialTheme.typography.bodySmall,
+                    text = when {
+                        opening -> "…"
+                        else -> shortAge(item.timestamp)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (item.unread) {
@@ -315,6 +346,14 @@ private fun ActivityRow(
                     Box(Modifier.size(6.dp).background(accent, CircleShape))
                 }
             }
+
+            // The verb gets its own line, so a long blog name cannot squeeze it
+            // into a two-word wrap.
+            Text(
+                text = activityText(item),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             val extra = htmlToText(item.addedText ?: item.replyText ?: "")
             if (extra.isNotBlank()) {
@@ -342,15 +381,6 @@ private fun ActivityRow(
                 modifier = Modifier.size(40.dp),
             )
         }
-
-        Text(
-            text = when {
-                opening -> "…"
-                else -> shortAge(item.timestamp)
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 

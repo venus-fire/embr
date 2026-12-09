@@ -23,3 +23,6 @@ class DetailHost {
 }
 
 val LocalDetailHost = compositionLocalOf { DetailHost() }
+
+/** Opens the settings screen. Provided by the shell, used by the dashboard gear. */
+val LocalOpenSettings = compositionLocalOf<() -> Unit> { {} }

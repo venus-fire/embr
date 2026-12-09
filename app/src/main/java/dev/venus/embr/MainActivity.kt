@@ -98,6 +98,11 @@ private fun EmbrRoot() {
             api = api,
             session = session!!,
             fallbackBlog = configuredBlog,
+            onSignOut = {
+                store.clear()
+                session = null
+                signingIn = false
+            },
         )
     }
 }

@@ -9,15 +9,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,9 +55,11 @@ import kotlinx.coroutines.launch
  * than as an empty screen at the end.
  */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun DashboardScreen(
     api: TumblrApi,
     session: Session,
+    listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier,
 ) {
     var posts by remember(session.token) { mutableStateOf(AppCache.dashboard.value) }
@@ -62,6 +73,9 @@ fun DashboardScreen(
     var openPost by remember(session.token) { mutableStateOf<TumblrPost?>(null) }
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
+
+    var refreshing by remember(session.token) { mutableStateOf(false) }
+    LaunchedEffect(loading) { if (!loading) refreshing = false }
 
     LaunchedEffect(posts) {
         cache.load(posts.map { it.blogName }.distinct(), session)
@@ -106,6 +120,14 @@ fun DashboardScreen(
     }
 
     Box(modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
+                refreshing = true
+                attempt++
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -132,17 +154,32 @@ fun DashboardScreen(
             }
 
             else -> LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item {
+                    val openSettings = LocalOpenSettings.current
                     Column(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp)) {
-                        Text(
-                            text = "Dashboard",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Dashboard",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { openSettings() }) {
+                                Icon(
+                                    imageVector = Icons.Filled.Settings,
+                                    contentDescription = "Settings",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         Text(
                             text = buildString {
                                 append("${posts.size} posts")
@@ -188,6 +225,7 @@ fun DashboardScreen(
                     }
                 }
             }
+        }
         }
 
         // The detail screen slides in over the feed rather than replacing it, so

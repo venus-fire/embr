@@ -9,6 +9,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
@@ -21,36 +22,90 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
+import kotlinx.coroutines.launch
 
 /**
  * Where you are in the app. The three bottom-bar entries are roots; a blog
- * opened from anywhere is pushed on top of them so back returns to whatever you
- * were reading.
+ * opened from anywhere, and the settings screen, are pushed on top of them so
+ * back returns to whatever you were reading.
  */
 sealed interface EmbrDestination {
-    data object Dashboard : EmbrDestination
-    data object MyBlog : EmbrDestination
-    data object Activity : EmbrDestination
-    data class Blog(val name: String) : EmbrDestination
+    val key: String
+
+    data object Dashboard : EmbrDestination {
+        override val key = "dashboard"
+    }
+
+    data object MyBlog : EmbrDestination {
+        override val key = "my-blog"
+    }
+
+    data object Activity : EmbrDestination {
+        override val key = "activity"
+    }
+
+    data object Settings : EmbrDestination {
+        override val key = "settings"
+    }
+
+    data class Blog(val name: String) : EmbrDestination {
+        override val key = "blog:$name"
+    }
 }
 
 /**
- * The app shell: one stack, a bottom bar for the three roots, and a provider so
- * any blog name anywhere can push a blog view.
+ * The app shell: one stack, a bottom bar for the three roots, and providers so
+ * any blog name anywhere can push a blog view and the dashboard gear can open
+ * settings.
+ *
+ * Each destination keeps its own scroll state. Tapping the bar entry you are
+ * already on scrolls that list to the top, and tapping it again once it is at
+ * the top puts you back where you were.
  */
 @Composable
-fun HomeScaffold(api: TumblrApi, session: Session, fallbackBlog: String) {
+fun HomeScaffold(
+    api: TumblrApi,
+    session: Session,
+    fallbackBlog: String,
+    onSignOut: () -> Unit,
+) {
     val stack = remember { mutableStateListOf<EmbrDestination>(EmbrDestination.Dashboard) }
     val current = stack.last()
     val ownBlog = session.blogName.ifBlank { fallbackBlog }
     val detailHost = remember { DetailHost() }
+    val scrollStates = remember { mutableStateMapOf<String, LazyListState>() }
+    val savedOffsets = remember { mutableStateMapOf<String, Pair<Int, Int>>() }
+    val scope = rememberCoroutineScope()
+
+    fun stateFor(key: String): LazyListState = scrollStates.getOrPut(key) { LazyListState() }
+
+    fun onRootPressed(destination: EmbrDestination) {
+        if (current.key != destination.key) {
+            stack.clear()
+            stack.add(destination)
+            return
+        }
+        val listState = scrollStates[destination.key] ?: return
+        val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 48
+        scope.launch {
+            val saved = savedOffsets[destination.key]
+            if (atTop && saved != null) {
+                listState.scrollToItem(saved.first, saved.second)
+            } else if (!atTop) {
+                savedOffsets[destination.key] =
+                    listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+                listState.animateScrollToItem(0)
+            }
+        }
+    }
 
     BackHandler(enabled = stack.size > 1) {
         stack.removeAt(stack.lastIndex)
@@ -66,13 +121,17 @@ fun HomeScaffold(api: TumblrApi, session: Session, fallbackBlog: String) {
             }
         },
         LocalDetailHost provides detailHost,
+        LocalOpenSettings provides {
+            if (stack.last() !is EmbrDestination.Settings) stack.add(EmbrDestination.Settings)
+        },
     ) {
         Column(Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = current,
                 modifier = Modifier.weight(1f),
                 transitionSpec = {
-                    val forward = targetState !is EmbrDestination.Dashboard || initialState is EmbrDestination.Dashboard
+                    val forward = targetState !is EmbrDestination.Dashboard ||
+                        initialState is EmbrDestination.Dashboard
                     val direction = if (forward) 1 else -1
                     (slideInHorizontally { width -> direction * width / 4 } + fadeIn()) togetherWith
                         (slideOutHorizontally { width -> -direction * width / 4 } + fadeOut())
@@ -80,19 +139,40 @@ fun HomeScaffold(api: TumblrApi, session: Session, fallbackBlog: String) {
                 label = "destination",
             ) { destination ->
                 when (destination) {
-                    EmbrDestination.Dashboard -> DashboardScreen(api = api, session = session)
+                    EmbrDestination.Dashboard -> DashboardScreen(
+                        api = api,
+                        session = session,
+                        listState = stateFor(destination.key),
+                    )
+
                     EmbrDestination.MyBlog -> TimelineScreen(
                         api = api,
                         session = session,
                         blog = ownBlog,
                         signedInAs = session.userName,
+                        listState = stateFor(destination.key),
+                        titleFallback = ownBlog,
                     )
-                    EmbrDestination.Activity -> ActivityScreen(api = api, session = session)
+
+                    EmbrDestination.Activity -> ActivityScreen(
+                        api = api,
+                        session = session,
+                        listState = stateFor(destination.key),
+                    )
+
+                    EmbrDestination.Settings -> SettingsScreen(
+                        session = session,
+                        onSignOut = onSignOut,
+                        onBack = { stack.removeAt(stack.lastIndex) },
+                    )
+
                     is EmbrDestination.Blog -> TimelineScreen(
                         api = api,
                         session = session,
                         blog = destination.name,
                         signedInAs = session.userName,
+                        listState = stateFor(destination.key),
+                        titleFallback = destination.name,
                     )
                 }
             }
@@ -103,28 +183,19 @@ fun HomeScaffold(api: TumblrApi, session: Session, fallbackBlog: String) {
                         icon = Icons.Filled.Home,
                         label = "Dashboard",
                         selected = current is EmbrDestination.Dashboard,
-                        onClick = {
-                            stack.clear()
-                            stack.add(EmbrDestination.Dashboard)
-                        },
+                        onClick = { onRootPressed(EmbrDestination.Dashboard) },
                     )
                     BottomItem(
                         icon = Icons.Filled.Person,
                         label = "My blog",
                         selected = current is EmbrDestination.MyBlog,
-                        onClick = {
-                            stack.clear()
-                            stack.add(EmbrDestination.MyBlog)
-                        },
+                        onClick = { onRootPressed(EmbrDestination.MyBlog) },
                     )
                     BottomItem(
                         icon = Icons.Filled.Notifications,
                         label = "Activity",
                         selected = current is EmbrDestination.Activity,
-                        onClick = {
-                            stack.clear()
-                            stack.add(EmbrDestination.Activity)
-                        },
+                        onClick = { onRootPressed(EmbrDestination.Activity) },
                     )
                 }
             }
