@@ -218,6 +218,7 @@ fun DashboardScreen(
                         liked = actions.isLiked(post),
                         onLike = { actions.toggleLike(post) },
                         onReblog = { actions.beginReblog(post) },
+                        onDoubleTap = { actions.toggleLike(post) },
                         onClick = { openPost = post },
                     )
                 }

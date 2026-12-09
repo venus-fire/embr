@@ -21,6 +21,10 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -28,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import dev.venus.embr.data.AppCache
 import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
 import kotlinx.coroutines.launch
@@ -60,6 +65,14 @@ sealed interface EmbrDestination {
         override val key = "theme"
     }
 
+    data object Likes : EmbrDestination {
+        override val key = "likes"
+    }
+
+    data object Following : EmbrDestination {
+        override val key = "following"
+    }
+
     data class Blog(val name: String) : EmbrDestination {
         override val key = "blog:$name"
     }
@@ -84,10 +97,26 @@ fun HomeScaffold(
     val stack = remember { mutableStateListOf<EmbrDestination>(EmbrDestination.Dashboard) }
     val current = stack.last()
     val ownBlog = session.blogName.ifBlank { fallbackBlog }
+    var myBlog by remember(session.token) { mutableStateOf(ownBlog) }
     val detailHost = remember { DetailHost() }
     val scrollStates = remember { mutableStateMapOf<String, LazyListState>() }
     val savedOffsets = remember { mutableStateMapOf<String, Pair<Int, Int>>() }
     val scope = rememberCoroutineScope()
+
+    // One read of /user/info per launch, so My blog can offer every blog on the
+    // account and Likes knows which blog a like belongs to.
+    LaunchedEffect(session.token) {
+        if (AppCache.myBlogs.value.isEmpty()) {
+            runCatching { api.userInfo(session) }
+                .onSuccess { user ->
+                    AppCache.myBlogs.value = user.blogs
+                    android.util.Log.i("Embr", "user/info blogs: " + user.blogs.joinToString { it.name })
+                }
+                .onFailure {
+                    android.util.Log.e("Embr", "user/info failed: ${it.message}")
+                }
+        }
+    }
 
     fun stateFor(key: String): LazyListState = scrollStates.getOrPut(key) { LazyListState() }
 
@@ -152,10 +181,23 @@ fun HomeScaffold(
                     EmbrDestination.MyBlog -> TimelineScreen(
                         api = api,
                         session = session,
-                        blog = ownBlog,
+                        blog = myBlog,
                         signedInAs = session.userName,
                         listState = stateFor(destination.key),
-                        titleFallback = ownBlog,
+                        titleFallback = myBlog,
+                        onOpenLikes = {
+                            if (stack.last() !is EmbrDestination.Likes) {
+                                stack.add(EmbrDestination.Likes)
+                            }
+                        },
+                        onOpenFollowing = {
+                            if (stack.last() !is EmbrDestination.Following) {
+                                stack.add(EmbrDestination.Following)
+                            }
+                        },
+                        blogChoices = AppCache.myBlogs.value.map { it.name }
+                            .ifEmpty { listOf(myBlog) },
+                        onChooseBlog = { chosen -> myBlog = chosen },
                     )
 
                     EmbrDestination.Activity -> ActivityScreen(
@@ -174,6 +216,20 @@ fun HomeScaffold(
                     )
 
                     EmbrDestination.Theme -> ThemeScreen(
+                        onBack = { stack.removeAt(stack.lastIndex) },
+                    )
+
+                    EmbrDestination.Likes -> LikesScreen(
+                        api = api,
+                        session = session,
+                        listState = stateFor(destination.key),
+                        onBack = { stack.removeAt(stack.lastIndex) },
+                    )
+
+                    EmbrDestination.Following -> FollowingScreen(
+                        api = api,
+                        session = session,
+                        listState = stateFor(destination.key),
                         onBack = { stack.removeAt(stack.lastIndex) },
                     )
 

@@ -225,6 +225,56 @@ class TumblrApi(
         }
     }
 
+    /** Everything this account has liked, newest first. */
+    suspend fun likes(
+        session: Session,
+        limit: Int = 20,
+        offset: Int = 0,
+    ): LikesPage = withContext(Dispatchers.IO) {
+        val base = "https://api.tumblr.com/v2/user/likes"
+        val params = linkedMapOf("limit" to limit.toString(), "offset" to offset.toString())
+        val signer = OAuth1(apiKey, consumerSecret, session.token, session.tokenSecret)
+        val builder = base.toHttpUrl().newBuilder()
+        params.forEach { (key, value) -> builder.addQueryParameter(key, value) }
+        val request = Request.Builder().url(builder.build())
+            .header("Authorization", signer.authorizationHeader("GET", base, queryParams = params))
+            .header("User-Agent", USER_AGENT)
+            .build()
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("likes answered ${response.code}: ${body.take(300)}")
+            }
+            val page = json.decodeFromString<LikesEnvelope>(body).response
+            LikesPage(posts = page.likedPosts, total = page.likedCount)
+        }
+    }
+
+    /** The blogs this account follows. */
+    suspend fun following(
+        session: Session,
+        limit: Int = 50,
+        offset: Int = 0,
+    ): FollowingPage = withContext(Dispatchers.IO) {
+        val base = "https://api.tumblr.com/v2/user/following"
+        val params = linkedMapOf("limit" to limit.toString(), "offset" to offset.toString())
+        val signer = OAuth1(apiKey, consumerSecret, session.token, session.tokenSecret)
+        val builder = base.toHttpUrl().newBuilder()
+        params.forEach { (key, value) -> builder.addQueryParameter(key, value) }
+        val request = Request.Builder().url(builder.build())
+            .header("Authorization", signer.authorizationHeader("GET", base, queryParams = params))
+            .header("User-Agent", USER_AGENT)
+            .build()
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("following answered ${response.code}: ${body.take(300)}")
+            }
+            val page = json.decodeFromString<FollowingEnvelope>(body).response
+            FollowingPage(blogs = page.blogs, total = page.totalBlogs)
+        }
+    }
+
     /** One post by id, used to open the post an activity item points at. */
     suspend fun post(blog: String, id: String, session: Session? = null): TumblrPost? =
         withContext(Dispatchers.IO) {
@@ -522,6 +572,50 @@ data class ActivityItem(
 data class ActivityPage(
     val items: List<ActivityItem>,
     val nextBefore: Long?,
+)
+
+@Serializable
+data class LikesEnvelope(
+    val meta: Meta? = null,
+    val response: LikesResponse = LikesResponse(),
+)
+
+@Serializable
+data class LikesResponse(
+    @SerialName("liked_posts") val likedPosts: List<TumblrPost> = emptyList(),
+    @SerialName("liked_count") val likedCount: Int = 0,
+)
+
+/** A page of likes with the account-wide total, which the API only sends here. */
+data class LikesPage(
+    val posts: List<TumblrPost>,
+    val total: Int,
+)
+
+@Serializable
+data class FollowingEnvelope(
+    val meta: Meta? = null,
+    val response: FollowingResponse = FollowingResponse(),
+)
+
+@Serializable
+data class FollowingResponse(
+    val blogs: List<FollowedBlog> = emptyList(),
+    @SerialName("total_blogs") val totalBlogs: Int = 0,
+)
+
+@Serializable
+data class FollowedBlog(
+    val name: String = "",
+    val title: String = "",
+    val description: String = "",
+    val url: String = "",
+    val updated: Long = 0,
+)
+
+data class FollowingPage(
+    val blogs: List<FollowedBlog>,
+    val total: Int,
 )
 
 @Serializable

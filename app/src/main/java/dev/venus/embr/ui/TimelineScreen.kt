@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,6 +70,10 @@ fun TimelineScreen(
     signedInAs: String = "",
     listState: LazyListState = rememberLazyListState(),
     titleFallback: String = "",
+    onOpenLikes: (() -> Unit)? = null,
+    onOpenFollowing: (() -> Unit)? = null,
+    blogChoices: List<String> = emptyList(),
+    onChooseBlog: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var state by remember(blog) {
@@ -79,6 +94,10 @@ fun TimelineScreen(
     LaunchedEffect(state) { if (state !is FeedState.Loading) refreshing = false }
 
     LaunchedEffect(blog) { cache.load(listOf(blog), session) }
+
+    // Switching blogs from the title menu must not leave the reader halfway
+    // down a different blog's timeline.
+    LaunchedEffect(blog) { listState.scrollToItem(0) }
 
     LaunchedEffect(blog, attempt) {
         val cached = AppCache.timeline(blog)
@@ -168,7 +187,18 @@ fun TimelineScreen(
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item { BlogHeader(current.blog, current.total, signedInAs, titleFallback.ifBlank { blog }) }
+                item {
+                    BlogHeader(
+                        blog = current.blog,
+                        total = current.total,
+                        signedInAs = signedInAs,
+                        fallbackName = titleFallback.ifBlank { blog },
+                        onOpenLikes = onOpenLikes,
+                        onOpenFollowing = onOpenFollowing,
+                        blogChoices = blogChoices,
+                        onChooseBlog = onChooseBlog,
+                    )
+                }
                 items(current.posts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
                     PostCard(
                         post = post,
@@ -180,6 +210,7 @@ fun TimelineScreen(
                         liked = actions.isLiked(post),
                         onLike = { actions.toggleLike(post) },
                         onReblog = { actions.beginReblog(post) },
+                        onDoubleTap = { actions.toggleLike(post) },
                         onClick = { openPost = post },
                     )
                 }
@@ -228,15 +259,74 @@ fun TimelineScreen(
 }
 
 @Composable
-fun BlogHeader(blog: BlogInfo?, total: Int, signedInAs: String, fallbackName: String = "") {
+fun BlogHeader(
+    blog: BlogInfo?,
+    total: Int,
+    signedInAs: String,
+    fallbackName: String = "",
+    onOpenLikes: (() -> Unit)? = null,
+    onOpenFollowing: (() -> Unit)? = null,
+    blogChoices: List<String> = emptyList(),
+    onChooseBlog: ((String) -> Unit)? = null,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp)) {
-        Text(
-            text = blog?.title?.ifBlank { null }
-                ?: blog?.name?.ifBlank { null }
-                ?: fallbackName,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clickable(enabled = blogChoices.isNotEmpty() && onChooseBlog != null) {
+                            menuOpen = true
+                        },
+                ) {
+                    Text(
+                        text = blog?.title?.ifBlank { null }
+                            ?: blog?.name?.ifBlank { null }
+                            ?: fallbackName,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    if (blogChoices.isNotEmpty() && onChooseBlog != null) {
+                        Icon(
+                            imageVector = Icons.Filled.ArrowDropDown,
+                            contentDescription = "Switch blog",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    for (choice in blogChoices) {
+                        DropdownMenuItem(
+                            text = { Text(choice) },
+                            onClick = {
+                                menuOpen = false
+                                onChooseBlog?.invoke(choice)
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            if (onOpenLikes != null) {
+                IconButton(onClick = onOpenLikes) {
+                    Icon(
+                        imageVector = Icons.Filled.Favorite,
+                        contentDescription = "My likes",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (onOpenFollowing != null) {
+                IconButton(onClick = onOpenFollowing) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.List,
+                        contentDescription = "Following",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         Text(
             text = buildString {
                 // blog.url comes back as www.tumblr.com/blog/view/<name> on the v2

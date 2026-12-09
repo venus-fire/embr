@@ -2,7 +2,9 @@ package dev.venus.embr.ui
 
 import android.text.Html
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -49,6 +51,7 @@ import java.util.Locale
  * runs down the left edge as a spine, which is what makes a scroll of the
  * dashboard readable at a glance.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PostCard(
     post: TumblrPost,
@@ -56,6 +59,7 @@ fun PostCard(
     colours: BlogColours? = null,
     liked: Boolean = false,
     onLike: (() -> Unit)? = null,
+    onDoubleTap: (() -> Unit)? = null,
     onReblog: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -66,7 +70,19 @@ fun PostCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(
+                when {
+                    // A double tap likes the post, which is the gesture the
+                    // official app uses, so single tap still opens it.
+                    onDoubleTap != null -> Modifier.combinedClickable(
+                        onClick = { onClick?.invoke() },
+                        onDoubleClick = onDoubleTap,
+                    )
+
+                    onClick != null -> Modifier.clickable(onClick = onClick)
+                    else -> Modifier
+                }
+            ),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
             containerColor = container,
