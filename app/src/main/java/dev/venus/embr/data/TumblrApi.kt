@@ -51,6 +51,50 @@ class TumblrApi(
         private const val USER_AGENT = "Embr/0.1 (Android)"
     }
 
+    /** Notes for one post. Signed with the user token; the endpoint 404s without it. */
+    suspend fun notes(
+        blog: String,
+        postId: String,
+        session: Session,
+        before: Long? = null,
+        limit: Int = 20,
+        mode: String = "all",
+    ): NotesPage = withContext(Dispatchers.IO) {
+        val base = "https://api.tumblr.com/v2/blog/$blog/notes"
+        val query = linkedMapOf(
+            "id" to postId,
+            "mode" to mode,
+            "limit" to limit.toString(),
+        )
+        if (before != null) query["before_timestamp"] = before.toString()
+
+        val signer = OAuth1(
+            consumerKey = apiKey,
+            consumerSecret = consumerSecret,
+            token = session.token,
+            tokenSecret = session.tokenSecret,
+        )
+        val builder = base.toHttpUrl().newBuilder()
+        query.forEach { (key, value) -> builder.addQueryParameter(key, value) }
+        val request = Request.Builder().url(builder.build())
+            .header("Authorization", signer.authorizationHeader("GET", base, queryParams = query))
+            .header("User-Agent", USER_AGENT)
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("notes answered ${response.code}: ${body.take(300)}")
+            }
+            val page = json.decodeFromString<NotesEnvelope>(body).response
+            NotesPage(
+                notes = page.notes,
+                totalNotes = page.totalNotes,
+                nextBefore = page.links?.next?.queryParams?.beforeTimestamp?.toLongOrNull(),
+            )
+        }
+    }
+
     /** Public blog metadata, including the theme colours the cards borrow. */
     suspend fun blogInfo(blog: String): BlogInfo = withContext(Dispatchers.IO) {
         val url = "https://api.tumblr.com/v2/blog/$blog/info".toHttpUrl().newBuilder()
@@ -214,6 +258,52 @@ data class PhotoSize(
     val url: String = "",
     val width: Int = 0,
     val height: Int = 0,
+)
+
+@Serializable
+data class NotesEnvelope(
+    val meta: Meta? = null,
+    val response: NotesResponse = NotesResponse(),
+)
+
+@Serializable
+data class NotesResponse(
+    val notes: List<Note> = emptyList(),
+    @SerialName("total_notes") val totalNotes: Int = 0,
+    @SerialName("_links") val links: NotesLinks? = null,
+)
+
+@Serializable
+data class NotesLinks(
+    @SerialName("next") val next: NotesLinkNext? = null,
+)
+
+@Serializable
+data class NotesLinkNext(
+    @SerialName("query_params") val queryParams: NotesQueryParams? = null,
+)
+
+@Serializable
+data class NotesQueryParams(
+    @SerialName("before_timestamp") val beforeTimestamp: String? = null,
+)
+
+/** One entry in a post's note list: a like, a reblog, a reply or a follow. */
+@Serializable
+data class Note(
+    val type: String = "",
+    @SerialName("blog_name") val blogName: String = "",
+    val timestamp: Long = 0,
+    @SerialName("added_text") val addedText: String? = null,
+    @SerialName("reply_text") val replyText: String? = null,
+    val answer: String? = null,
+)
+
+/** A page of notes, with the cursor for the next page when there is one. */
+data class NotesPage(
+    val notes: List<Note>,
+    val totalNotes: Int,
+    val nextBefore: Long?,
 )
 
 @Serializable

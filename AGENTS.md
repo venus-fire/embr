@@ -124,9 +124,14 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
   a legible luminance and the card body is a solid mix of accent into the base,
   never a translucent tint, because Ember uses no transparency.
 - `ui/PostDetailScreen.kt` opens on any card tap and shows the whole reblog
-  chain with each author named, plus Open on Tumblr. The feed cuts bodies at 700
-  characters and shows only the root and newest generation; this is where the
-  rest lives, and where likes, reblogs and notes will attach.
+  chain with each author named, plus Open on Tumblr, then its notes from
+  `/v2/blog/<blog>/notes`. Notes are read-only: twenty at a time, with Load more
+  driven by the `before_timestamp` in the response's `_links.next`. They need
+  the user token, unlike the public feeds.
+- Transitions: the detail screen slides in over the feed with `AnimatedVisibility`
+  while the list stays composed underneath, so back slides it away rather than
+  swapping abruptly, and the Dashboard/Blog chips cross-slide through
+  `AnimatedContent`.
 
 **The blog name has two hyphens.** Her blog is `venus--fire` ("the perceiver",
 about 550 posts). `venus-fire` with one hyphen is a different person's blog with

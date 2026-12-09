@@ -3,6 +3,12 @@ package dev.venus.embr
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -134,13 +140,25 @@ private fun HomeScreen(api: TumblrApi, session: Session, fallbackBlog: String) {
             }
         }
 
-        when (tab) {
-            HomeTab.Dashboard -> DashboardScreen(api = api, session = session)
-            HomeTab.Blog -> TimelineScreen(
-                api = api,
-                blog = session.blogName.ifBlank { fallbackBlog },
-                signedInAs = session.userName,
-            )
+        AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                val forward = targetState.ordinal > initialState.ordinal
+                val direction = if (forward) 1 else -1
+                (slideInHorizontally { width -> direction * width / 5 } + fadeIn()) togetherWith
+                    (slideOutHorizontally { width -> -direction * width / 5 } + fadeOut())
+            },
+            label = "home-tab",
+        ) { current ->
+            when (current) {
+                HomeTab.Dashboard -> DashboardScreen(api = api, session = session)
+                HomeTab.Blog -> TimelineScreen(
+                    api = api,
+                    session = session,
+                    blog = session.blogName.ifBlank { fallbackBlog },
+                    signedInAs = session.userName,
+                )
+            }
         }
     }
 }

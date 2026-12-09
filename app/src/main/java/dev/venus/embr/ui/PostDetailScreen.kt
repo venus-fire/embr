@@ -14,36 +14,85 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
+import dev.venus.embr.data.Note
+import dev.venus.embr.data.Session
+import dev.venus.embr.data.TumblrApi
 import dev.venus.embr.data.TumblrPost
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
- * One post, full text. The feed card cuts bodies at 700 characters and shows
- * only the root and newest generation of a reblog; this screen is where the
- * whole chain lives, which is also what the later like and reblog actions will
- * need post context for.
+ * One post, full text, and its notes.
+ *
+ * The feed card cuts bodies at 700 characters and shows only the root and
+ * newest generation of a reblog; this screen is where the whole chain lives.
+ * Notes are read-only here. Liking and reblogging write to the account, so they
+ * are a separate step rather than something this screen does quietly.
  */
 @Composable
 fun PostDetailScreen(
     post: TumblrPost,
     colours: BlogColours?,
+    api: TumblrApi,
+    session: Session,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
     val accent = colours?.accent ?: MaterialTheme.colorScheme.primary
     val context = LocalContext.current
+
+    var notes by remember(post.idString) { mutableStateOf<List<Note>>(emptyList()) }
+    var totalNotes by remember(post.idString) { mutableStateOf(post.noteCount) }
+    var nextBefore by remember(post.idString) { mutableStateOf<Long?>(null) }
+    var notesState by remember(post.idString) { mutableStateOf<NotesState>(NotesState.Loading) }
+    var loadingMore by remember(post.idString) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    suspend fun loadPage(before: Long?) {
+        val page = api.notes(
+            blog = post.blogName,
+            postId = post.idString,
+            session = session,
+            before = before,
+        )
+        notes = if (before == null) page.notes else notes + page.notes
+        totalNotes = page.totalNotes
+        nextBefore = page.nextBefore
+    }
+
+    LaunchedEffect(post.idString) {
+        notesState = try {
+            loadPage(null)
+            NotesState.Ready
+        } catch (failure: Exception) {
+            NotesState.Failed(failure.message ?: "could not load notes")
+        }
+    }
 
     Column(modifier.fillMaxSize()) {
         Row(
@@ -62,7 +111,7 @@ fun PostDetailScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
         ) {
             item {
                 Text(
@@ -76,7 +125,7 @@ fun PostDetailScreen(
                     text = buildString {
                         append(formatDate(post.timestamp))
                         if (post.type.isNotBlank() && post.type != "text") append("   ·   ${post.type}")
-                        if (post.noteCount > 0) append("   ·   ${post.noteCount} notes")
+                        if (totalNotes > 0) append("   ·   $totalNotes notes")
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -159,13 +208,127 @@ fun PostDetailScreen(
 
             item {
                 Spacer(Modifier.height(24.dp))
+                HorizontalDivider(color = accent)
+                Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "Notes, likes and reblogs are not built yet. " +
-                        "This screen is where they will go.",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = if (totalNotes > 0) "Notes · $totalNotes" else "Notes",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+
+            when (val state = notesState) {
+                NotesState.Loading -> item {
+                    Box(
+                        Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = accent, modifier = Modifier.height(24.dp))
+                    }
+                }
+
+                is NotesState.Failed -> item {
+                    Text(
+                        text = state.message,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                NotesState.Ready -> {
+                    items(notes.size) { index -> NoteRow(notes[index], accent) }
+
+                    when {
+                        nextBefore != null -> item {
+                            Box(
+                                Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (loadingMore) {
+                                    CircularProgressIndicator(color = accent, modifier = Modifier.height(22.dp))
+                                } else {
+                                    TextButton(onClick = {
+                                        loadingMore = true
+                                        scope.launch {
+                                            runCatching { loadPage(nextBefore) }
+                                                .onFailure {
+                                                    notesState = NotesState.Failed(it.message ?: "could not load more notes")
+                                                }
+                                            loadingMore = false
+                                        }
+                                    }) { Text("Load more notes") }
+                                }
+                            }
+                        }
+
+                        notes.isEmpty() -> item {
+                            Text(
+                                text = "No notes yet.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private sealed interface NotesState {
+    data object Loading : NotesState
+    data object Ready : NotesState
+    data class Failed(val message: String) : NotesState
+}
+
+@Composable
+private fun NoteRow(note: Note, accent: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = when (note.type) {
+                "reblog" -> "reblog"
+                "like" -> "liked"
+                "reply" -> "replied"
+                "follow" -> "followed"
+                "posted" -> "posted"
+                "answer" -> "answered"
+                else -> note.type.ifBlank { "note" }
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = accent,
+            modifier = Modifier.width(72.dp),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = note.blogName.ifBlank { "someone" },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+            )
+            val extra = htmlToText(note.addedText ?: note.replyText ?: note.answer ?: "")
+            if (extra.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = extra,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
+        Text(
+            text = shortDate(note.timestamp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
+}
+
+private fun shortDate(timestampSeconds: Long): String {
+    if (timestampSeconds <= 0) return ""
+    val formatter = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
+    return Instant.ofEpochSecond(timestampSeconds).atZone(ZoneId.systemDefault()).format(formatter)
 }

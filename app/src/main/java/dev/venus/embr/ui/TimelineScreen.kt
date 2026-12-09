@@ -1,5 +1,10 @@
 package dev.venus.embr.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.venus.embr.data.BlogInfo
+import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
 import dev.venus.embr.data.TumblrPost
 
@@ -38,6 +45,7 @@ private sealed interface FeedState {
 @Composable
 fun TimelineScreen(
     api: TumblrApi,
+    session: Session,
     blog: String,
     signedInAs: String = "",
     modifier: Modifier = Modifier,
@@ -60,20 +68,6 @@ fun TimelineScreen(
     }
 
     Box(modifier.fillMaxSize()) {
-        val detail = openPost
-        if (detail != null) {
-            PostDetailScreen(
-                post = detail,
-                colours = coloursFor(
-                    blog = detail.blogName.ifBlank { blog },
-                    theme = cache.themeOf(detail.blogName.ifBlank { blog }),
-                    base = MaterialTheme.colorScheme.surfaceVariant,
-                ),
-                onBack = { openPost = null },
-            )
-            return@Box
-        }
-
         when (val current = state) {
             is FeedState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -114,6 +108,33 @@ fun TimelineScreen(
                             base = MaterialTheme.colorScheme.surfaceVariant,
                         ),
                         onClick = { openPost = post },
+                    )
+                }
+            }
+        }
+
+        val detail = openPost
+        var lastDetail by remember { mutableStateOf<TumblrPost?>(null) }
+        if (detail != null) lastDetail = detail
+
+        AnimatedVisibility(
+            visible = detail != null,
+            enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
+            exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(),
+        ) {
+            val shown = detail ?: lastDetail
+            if (shown != null) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    PostDetailScreen(
+                        post = shown,
+                        colours = coloursFor(
+                            blog = shown.blogName.ifBlank { blog },
+                            theme = cache.themeOf(shown.blogName.ifBlank { blog }),
+                            base = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                        api = api,
+                        session = session,
+                        onBack = { openPost = null },
                     )
                 }
             }

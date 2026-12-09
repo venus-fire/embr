@@ -1,5 +1,10 @@
 package dev.venus.embr.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -90,20 +96,6 @@ fun DashboardScreen(
     }
 
     Box(modifier.fillMaxSize()) {
-        val detail = openPost
-        if (detail != null) {
-            PostDetailScreen(
-                post = detail,
-                colours = coloursFor(
-                    blog = detail.blogName,
-                    theme = cache.themeOf(detail.blogName),
-                    base = MaterialTheme.colorScheme.surfaceVariant,
-                ),
-                onBack = { openPost = null },
-            )
-            return@Box
-        }
-
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -184,6 +176,35 @@ fun DashboardScreen(
                             else -> TextButton(onClick = { loadMore() }) { Text("Load more") }
                         }
                     }
+                }
+            }
+        }
+
+        // The detail screen slides in over the feed rather than replacing it, so
+        // the list is still underneath during the transition and back out again.
+        val detail = openPost
+        var lastDetail by remember { mutableStateOf<TumblrPost?>(null) }
+        if (detail != null) lastDetail = detail
+
+        AnimatedVisibility(
+            visible = detail != null,
+            enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
+            exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(),
+        ) {
+            val shown = detail ?: lastDetail
+            if (shown != null) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    PostDetailScreen(
+                        post = shown,
+                        colours = coloursFor(
+                            blog = shown.blogName,
+                            theme = cache.themeOf(shown.blogName),
+                            base = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                        api = api,
+                        session = session,
+                        onBack = { openPost = null },
+                    )
                 }
             }
         }
