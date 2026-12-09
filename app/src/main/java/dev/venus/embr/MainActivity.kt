@@ -1,4 +1,4 @@
-package dev.venus.ember
+package dev.venus.embr
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -21,20 +21,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.venus.ember.data.CredentialStore
-import dev.venus.ember.data.Session
-import dev.venus.ember.data.TumblrApi
-import dev.venus.ember.data.TumblrAuth
-import dev.venus.ember.ui.AuthScreen
-import dev.venus.ember.ui.SignInScreen
-import dev.venus.ember.ui.TimelineScreen
+import dev.venus.embr.data.CredentialStore
+import dev.venus.embr.data.Session
+import dev.venus.embr.data.TumblrApi
+import dev.venus.embr.data.TumblrAuth
+import dev.venus.embr.ui.AuthScreen
+import dev.venus.embr.ui.SignInScreen
+import dev.venus.embr.ui.TimelineScreen
 
 /**
- * Ember's palette, solid colours only. Text and background come from here so
+ * Embr's palette, solid colours only. Text and background come from here so
  * nothing draws at the platform default, which is a dark grey that vanishes on
  * a near-black surface.
  */
-private val EmberColors = darkColorScheme(
+private val EmbrColors = darkColorScheme(
     primary = Color(0xFFFF5E1F),
     onPrimary = Color(0xFF1A0F08),
     background = Color(0xFF14141A),
@@ -49,12 +49,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = EmberColors) {
+            MaterialTheme(colorScheme = EmbrColors) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    EmberRoot()
+                    EmbrRoot()
                 }
             }
         }
@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun EmberRoot() {
+private fun EmbrRoot() {
     val apiKey = BuildConfig.TUMBLR_CONSUMER_KEY
     val consumerSecret = BuildConfig.TUMBLR_CONSUMER_SECRET
     val configuredBlog = BuildConfig.TUMBLR_BLOG
@@ -111,7 +111,7 @@ private fun Placeholder() {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "Ember was built without Tumblr credentials",
+            text = "Embr was built without Tumblr credentials",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,

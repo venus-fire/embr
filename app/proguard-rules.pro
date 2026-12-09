@@ -1,6 +1,6 @@
-# Ember keeps its own code only. Nothing here obfuscates third-party trackers
+# Embr keeps its own code only. Nothing here obfuscates third-party trackers
 # because none are bundled.
--keep class dev.venus.ember.** { *; }
+-keep class dev.venus.embr.** { *; }
 -dontwarn okhttp3.**
 -dontwarn okio.**
 -dontwarn org.conscrypt.**

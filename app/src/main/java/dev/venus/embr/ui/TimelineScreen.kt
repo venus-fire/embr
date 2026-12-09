@@ -1,4 +1,4 @@
-package dev.venus.ember.ui
+package dev.venus.embr.ui
 
 import android.text.Html
 import androidx.compose.foundation.layout.Arrangement
@@ -32,9 +32,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import dev.venus.ember.data.BlogInfo
-import dev.venus.ember.data.TumblrApi
-import dev.venus.ember.data.TumblrPost
+import dev.venus.embr.data.BlogInfo
+import dev.venus.embr.data.TumblrApi
+import dev.venus.embr.data.TumblrPost
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

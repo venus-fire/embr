@@ -1,4 +1,4 @@
-package dev.venus.ember.data
+package dev.venus.embr.data
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -40,7 +40,7 @@ class CredentialStore(context: Context) {
     }
 
     private companion object {
-        const val FILE = "ember_credentials"
+        const val FILE = "embr_credentials"
         const val KEY_TOKEN = "oauth_token"
         const val KEY_SECRET = "oauth_token_secret"
         const val KEY_USER = "user_name"

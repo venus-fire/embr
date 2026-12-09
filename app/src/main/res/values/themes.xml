@@ -2,7 +2,7 @@
 <resources>
     <!-- A bare platform theme. Every colour the user sees comes from Compose,
          so the system theme exists only to keep the splash quiet. -->
-    <style name="Theme.Ember" parent="@android:style/Theme.Material.NoActionBar">
+    <style name="Theme.Embr" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#101014</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

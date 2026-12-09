@@ -1,4 +1,4 @@
-package dev.venus.ember.data
+package dev.venus.embr.data
 
 import java.security.SecureRandom
 import javax.crypto.Mac

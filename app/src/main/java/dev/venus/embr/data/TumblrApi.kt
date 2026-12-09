@@ -1,4 +1,4 @@
-package dev.venus.ember.data
+package dev.venus.embr.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -48,7 +48,7 @@ class TumblrApi(
         }
 
     companion object {
-        private const val USER_AGENT = "Ember/0.1 (Android)"
+        private const val USER_AGENT = "Embr/0.1 (Android)"
     }
 
     /** The authenticated account, and with it the real blog name rather than a guess. */

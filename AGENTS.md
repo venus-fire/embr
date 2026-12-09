@@ -1,13 +1,14 @@
-# Ember
+# Embr
 
 What this is: an open-source Tumblr client for Android, no ads and no trackers,
 with a themable interface. Kotlin 2.1.20, Jetpack Compose, AGP 8.11.1,
-compileSdk 36, minSdk 26. Started 2026-12-09; currently a shell that builds and
-launches to a single centred "Ember" text.
+compileSdk 36, minSdk 26. Started 2026-12-09. It signs in with OAuth 1.0a and
+draws a blog timeline; there is no dashboard, no post view and no compose screen
+yet.
 
-Scope decided with Venus on 2026-12-09: native Android in Kotlin rather than a
-web app or KMP, and authentication by whatever key the official client uses
-rather than a registered API app.
+The application id is `dev.venus.embr`. It was `dev.venus.ember` until the name
+was corrected, so an install of the old package has to be removed rather than
+upgraded, and its saved token does not carry across.
 
 ## Build
 
@@ -44,7 +45,7 @@ Space held by the toolchain: `~/.gradle` 1.3 GB, `~/Android/Sdk` 764 MB,
 
 ## Where the state lives
 
-- `app/src/main/java/dev/venus/ember/` holds the Kotlin sources; `MainActivity`
+- `app/src/main/java/dev/venus/embr/` holds the Kotlin sources; `MainActivity`
   is the only screen.
 - `app/src/main/AndroidManifest.xml` declares one real permission, INTERNET, and
   no analytics, no location, no ad SDKs. Keep it that way; the whole point of
@@ -56,7 +57,7 @@ Space held by the toolchain: `~/.gradle` 1.3 GB, `~/Android/Sdk` 764 MB,
 
 ## Authentication
 
-Solved on 2026-12-09. The "Ember" app is registered on Tumblr, app id 669803,
+Solved on 2026-12-09. The "Embr" app is registered on Tumblr, app id 669803,
 with consumer key and secret in `secret.properties` at the repo root. That file
 is gitignored and must never be committed, pasted into a chat, or mailed.
 `app/build.gradle.kts` reads it into `BuildConfig.TUMBLR_CONSUMER_KEY`,
@@ -70,7 +71,7 @@ R8-renamed caller and appears in no dex string, resource table, asset or native
 library.
 
 `TUMBLR_CALLBACK` is an https URL on the ngrok host, not a custom scheme:
-the registration form rejects anything whose domain it cannot parse. Ember
+the registration form rejects anything whose domain it cannot parse. Embr
 therefore intercepts that URL in its WebView before navigation, so nothing has
 to be served there.
 
@@ -79,7 +80,7 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
 
 ## What exists
 
-- `MainActivity` sets Ember's colour scheme and hands off to `EmberRoot`, which
+- `MainActivity` sets Embr's colour scheme and hands off to `EmbrRoot`, which
   builds a `TumblrApi` from `BuildConfig` and shows the timeline. With no
   credentials it falls back to a placeholder screen instead of a blank window.
 - `ui/TimelineScreen.kt` is a `LazyColumn` of post cards: date, title, first
@@ -97,7 +98,7 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
   served at that address. A Custom Tab would keep the password out of the app's
   own process but cannot be intercepted without a server hop; that trade is
   documented in the file.
-- `data/CredentialStore.kt` keeps the user token in `ember_credentials`
+- `data/CredentialStore.kt` keeps the user token in `embr_credentials`
   SharedPreferences, the same file `res/xml/data_extraction_rules.xml` excludes
   from backup and transfer. It is not encrypted, deliberately, and the file says
   so.
@@ -137,7 +138,7 @@ with ImageMagick, which has librsvg here:
   and below. It produces 32 and 16.
 
 ```bash
-cd ~/Projects/ember/branding
+cd ~/Projects/embr/branding
 magick icon-source.svg -resize 1024x1024 m.png
 for s in 128 64 44; do magick m.png -resize ${s}x${s} -background '#17131F' -alpha remove -alpha off -strip icon-${s}.png; done
 magick icon-source-small.svg -resize 1024x1024 s.png

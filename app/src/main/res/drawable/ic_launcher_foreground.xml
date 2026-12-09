@@ -4,7 +4,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- A flame: the ember mark, drawn as two strokes so it reads at 48dp. -->
+    <!-- A flame: the Embr mark, drawn as two strokes so it reads at 48dp. -->
     <path
         android:fillColor="#FF7A45"
         android:pathData="M54,26c8,10 4,15 9,20c4,4 7,9 7,15c0,11 -9,19 -20,19c-11,0 -20,-8 -20,-19c0,-8 4,-13 8,-17c1,5 4,7 6,7c-2,-9 2,-17 10,-25z" />

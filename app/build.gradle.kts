@@ -18,11 +18,11 @@ val secrets = Properties().apply {
 fun secret(key: String): String = secrets.getProperty(key, "")
 
 android {
-    namespace = "dev.venus.ember"
+    namespace = "dev.venus.embr"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.venus.ember"
+        applicationId = "dev.venus.embr"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

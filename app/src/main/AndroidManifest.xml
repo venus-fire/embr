@@ -1,25 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The only permission Ember asks for. No ads, no analytics, no location. -->
+    <!-- The only permission Embr asks for. No ads, no analytics, no location. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
-        android:name=".EmberApp"
+        android:name=".EmbrApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Ember">
+        android:theme="@style/Theme.Embr">
 
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|uiMode"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.Ember">
+            android:theme="@style/Theme.Embr">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

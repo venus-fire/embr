@@ -1,4 +1,4 @@
-package dev.venus.ember.ui
+package dev.venus.embr.ui
 
 import android.annotation.SuppressLint
 import android.net.Uri
@@ -35,10 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import dev.venus.ember.data.RequestToken
-import dev.venus.ember.data.Session
-import dev.venus.ember.data.TumblrApi
-import dev.venus.ember.data.TumblrAuth
+import dev.venus.embr.data.RequestToken
+import dev.venus.embr.data.Session
+import dev.venus.embr.data.TumblrApi
+import dev.venus.embr.data.TumblrAuth
 import kotlinx.coroutines.launch
 
 private sealed interface AuthStage {
@@ -57,13 +57,13 @@ fun SignInScreen(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "Ember",
+            text = "Embr",
             style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onBackground,
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "Signing in lets Ember read your dashboard and act as your blog. " +
+            text = "Signing in lets Embr read your dashboard and act as your blog. " +
                 "Tumblr handles the login itself, inside this screen.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -195,8 +195,8 @@ fun AuthScreen(
  */
 private const val LAYOUT_FIX =
     "(function(){" +
-        "if(window.__emberLayoutFix){return;}" +
-        "window.__emberLayoutFix=1;" +
+        "if(window.__embrLayoutFix){return;}" +
+        "window.__embrLayoutFix=1;" +
         "var s=document.createElement('style');" +
         "s.textContent='.basic_message_container{height:auto !important;position:static !important;overflow:visible !important}'+" +
         "'html,body{height:auto !important;min-height:100% !important}';" +
@@ -249,7 +249,7 @@ private fun AuthorizeWebView(
 
                 webChromeClient = object : WebChromeClient() {
                     override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                        Log.d("EmberWeb", "${message.message()} @${message.lineNumber()}")
+                        Log.d("EmbrWeb", "${message.message()} @${message.lineNumber()}")
                         return true
                     }
                 }
@@ -268,7 +268,7 @@ private fun AuthorizeWebView(
                     }
 
                     override fun onPageFinished(view: WebView, url: String) {
-                        Log.d("EmberWeb", "finished $url title=${view.title}")
+                        Log.d("EmbrWeb", "finished $url title=${view.title}")
                         // This WebView reports a zero-height visual viewport to
                         // CSS, so 100vh resolves to 0 and Tumblr's authorize card
                         // collapses. The override replaces the two rules that
@@ -281,7 +281,7 @@ private fun AuthorizeWebView(
                         request: WebResourceRequest,
                         error: WebResourceError,
                     ) {
-                        Log.d("EmberWeb", "error ${error.errorCode} ${error.description} ${request.url}")
+                        Log.d("EmbrWeb", "error ${error.errorCode} ${error.description} ${request.url}")
                     }
                 }
             }

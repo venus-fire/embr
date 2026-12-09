@@ -1,7 +1,7 @@
-package dev.venus.ember
+package dev.venus.embr
 
-import dev.venus.ember.data.OAuth1
-import dev.venus.ember.data.TumblrAuth
+import dev.venus.embr.data.OAuth1
+import dev.venus.embr.data.TumblrAuth
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
