@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,14 +16,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.venus.embr.data.AppSettings
 import dev.venus.embr.data.CredentialStore
 import dev.venus.embr.data.TumblrApi
 import dev.venus.embr.data.TumblrAuth
 import dev.venus.embr.ui.AuthScreen
+import dev.venus.embr.ui.EmbrTheme
 import dev.venus.embr.ui.HomeScaffold
 import dev.venus.embr.ui.SignInScreen
 
@@ -33,22 +33,12 @@ import dev.venus.embr.ui.SignInScreen
  * nothing draws at the platform default, which is a dark grey that vanishes on
  * a near-black surface.
  */
-private val EmbrColors = darkColorScheme(
-    primary = Color(0xFFFF5E1F),
-    onPrimary = Color(0xFF1A0F08),
-    background = Color(0xFF14141A),
-    onBackground = Color(0xFFF2EBFF),
-    surface = Color(0xFF14141A),
-    onSurface = Color(0xFFF2EBFF),
-    surfaceVariant = Color(0xFF1F1C28),
-    onSurfaceVariant = Color(0xFFB9AECB),
-)
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = EmbrColors) {
+            val settings = remember { AppSettings(applicationContext) }
+            EmbrTheme(settings) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,

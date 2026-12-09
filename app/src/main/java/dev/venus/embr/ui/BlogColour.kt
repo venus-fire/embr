@@ -1,5 +1,7 @@
 package dev.venus.embr.ui
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.Color
 import dev.venus.embr.data.BlogTheme
@@ -42,15 +44,28 @@ class BlogColourCache(private val api: TumblrApi) {
  * the card body is a solid mix of the accent into the card base rather than a
  * translucent tint, since Ember uses no transparency anywhere.
  */
+@Composable
+fun cardColours(blog: String, theme: BlogTheme?, base: Color): BlogColours? =
+    if (LocalPerBlogColors.current) coloursFor(blog, theme, base) else null
+
+/** The accent used for a single icon or dot, with the same toggle applied. */
+@Composable
+fun accentFor(blog: String, theme: BlogTheme?, base: Color): Color =
+    if (LocalPerBlogColors.current) {
+        coloursFor(blog, theme, base).accent
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+
 fun coloursFor(blog: String, theme: BlogTheme?, base: Color): BlogColours {
-    val chosen = theme?.linkColor?.let(::parseHex)
-        ?: theme?.titleColor?.let(::parseHex)
+    val chosen = theme?.linkColor?.let(::parseBlogHex)
+        ?: theme?.titleColor?.let(::parseBlogHex)
         ?: colourFromName(blog)
     val accent = legible(chosen)
     return BlogColours(accent = accent, container = mix(base, accent, 0.16f))
 }
 
-private fun parseHex(value: String): Color? {
+private fun parseBlogHex(value: String): Color? {
     val hex = value.trim().removePrefix("#")
     val expanded = when (hex.length) {
         3 -> hex.map { "$it$it" }.joinToString("")

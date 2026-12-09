@@ -246,3 +246,36 @@ A build counts as good when `assembleDebug` exits 0 and
 - Activity rows put the blog name and relative time on line one and the verb on
   line two. Sharing one line let a long blog name wrap the verb into a stranded
   two-word column.
+
+### Theming (2026-12-09)
+
+- `data/AppSettings.kt` holds the three appearance controls and the six-colour
+  palette, persisted in `embr_settings` as ARGB longs. `ThemeRole` is the single
+  list of editable roles; a new role added there appears in the picker for free.
+- `ui/EmbrTheme.kt` builds the `ColorScheme` and provides `LocalSettings` and
+  `LocalPerBlogColors`. Precedence is Material You (API 31+) > palette > built-in
+  defaults, and the Appearance screen says so when Material You is hiding the
+  palette.
+- `ui/ColorPicker.kt` is a saturation/brightness square plus hue, brightness and
+  saturation sliders plus a hex field. The square is two gradient layers, not a
+  bitmap, and the marker is drawn on a `Canvas` over them.
+- `ui/ThemeScreen.kt` is pushed as `EmbrDestination.Theme` from Settings >
+  Appearance. Every colour change repaints the app immediately because the
+  settings object is Compose state, not a re-read of SharedPreferences.
+- Per-blog accents are read through `cardColours` / `accentFor` in
+  `BlogColour.kt`, which return the theme's own accent when the toggle is off.
+
+### Writes, infinite scroll (2026-12-09)
+
+- Likes and reblogs live in `ui/PostActions.kt`; `rememberPostActions` also
+  renders the reblog dialog. Likes are tracked locally because no read response
+  says whether a post is already liked, and a failed call puts the heart back.
+- **POST parameters must be a form body.** Sending them on the query string is
+  answered `400` with "Internet strangeness. Try again."; that cost a debugging
+  round trip.
+- There is no comment endpoint. The reblog dialog's comment is the caption of the
+  reblog, which is the only public way to comment.
+- All three feeds load the next page automatically when the second-to-last item
+  comes into view (`snapshotFlow` on `listState.layoutInfo`), with the button
+  still there as a fallback. The dashboard dedupes by post id, because Tumblr's
+  offset paging can repeat an item across a page boundary.

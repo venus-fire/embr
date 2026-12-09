@@ -56,6 +56,10 @@ sealed interface EmbrDestination {
         override val key = "settings"
     }
 
+    data object Theme : EmbrDestination {
+        override val key = "theme"
+    }
+
     data class Blog(val name: String) : EmbrDestination {
         override val key = "blog:$name"
     }
@@ -163,6 +167,13 @@ fun HomeScaffold(
                     EmbrDestination.Settings -> SettingsScreen(
                         session = session,
                         onSignOut = onSignOut,
+                        onBack = { stack.removeAt(stack.lastIndex) },
+                        onOpenTheme = {
+                            if (stack.last() !is EmbrDestination.Theme) stack.add(EmbrDestination.Theme)
+                        },
+                    )
+
+                    EmbrDestination.Theme -> ThemeScreen(
                         onBack = { stack.removeAt(stack.lastIndex) },
                     )
 

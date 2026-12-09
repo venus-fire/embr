@@ -14,8 +14,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +54,9 @@ fun PostCard(
     post: TumblrPost,
     showBlog: Boolean = false,
     colours: BlogColours? = null,
+    liked: Boolean = false,
+    onLike: (() -> Unit)? = null,
+    onReblog: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -142,7 +153,6 @@ fun PostCard(
                 }
 
                 val footer = buildList {
-                    if (post.noteCount > 0) add("${post.noteCount} notes")
                     if (post.tags.isNotEmpty()) add(post.tags.take(4).joinToString(" ") { "#$it" })
                 }.joinToString("   ·   ")
                 if (footer.isNotBlank()) {
@@ -152,6 +162,37 @@ fun PostCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onLike != null) {
+                        IconButton(onClick = onLike) {
+                            Icon(
+                                imageVector = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                contentDescription = if (liked) "Unlike" else "Like",
+                                tint = if (liked) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    if (onReblog != null) {
+                        IconButton(onClick = onReblog) {
+                            Icon(
+                                imageVector = Icons.Filled.Repeat,
+                                contentDescription = "Reblog",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    if (post.noteCount > 0) {
+                        Text(
+                            text = "${post.noteCount} notes",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

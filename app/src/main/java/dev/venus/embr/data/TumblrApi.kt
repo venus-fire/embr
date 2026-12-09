@@ -149,6 +149,82 @@ class TumblrApi(
         }
     }
 
+    /**
+     * Like or unlike a post. Both are POSTs to /v2/user and both need the
+     * reblog key, which is why every post model carries it.
+     */
+    suspend fun like(session: Session, postId: String, reblogKey: String, liked: Boolean) =
+        withContext(Dispatchers.IO) {
+            val path = if (liked) "like" else "unlike"
+            val base = "https://api.tumblr.com/v2/user/$path"
+            val params = linkedMapOf("id" to postId)
+            if (reblogKey.isNotBlank()) params["reblog_key"] = reblogKey
+            val signer = OAuth1(apiKey, consumerSecret, session.token, session.tokenSecret)
+            // Tumblr wants POST parameters in a form body, not on the query
+            // string; sending them in the query is answered with a 400 and the
+            // unhelpful detail "Internet strangeness. Try again."
+            val form = okhttp3.FormBody.Builder()
+                .apply { params.forEach { (key, value) -> add(key, value) } }
+                .build()
+            val request = Request.Builder()
+                .url(base.toHttpUrl())
+                .post(form)
+                .header(
+                    "Authorization",
+                    signer.authorizationHeader("POST", base, bodyParams = params),
+                )
+                .header("User-Agent", USER_AGENT)
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw IOException("Tumblr answered ${response.code}: ${body.take(300)}")
+                }
+            }
+        }
+
+    /**
+     * Reblog a post, optionally with a comment. A comment here is the only
+     * comment the public API accepts: it becomes the caption of the reblog,
+     * because the note/reply comment form is web-only and not exposed.
+     */
+    suspend fun reblog(
+        session: Session,
+        blog: String,
+        postId: String,
+        reblogKey: String,
+        comment: String = "",
+        tags: String = "",
+    ) = withContext(Dispatchers.IO) {
+        val base = "https://api.tumblr.com/v2/blog/$blog/post/reblog"
+        val params = linkedMapOf(
+            "id" to postId,
+            "reblog_key" to reblogKey,
+        )
+        if (comment.isNotBlank()) params["comment"] = comment
+        if (tags.isNotBlank()) params["tags"] = tags
+
+        val signer = OAuth1(apiKey, consumerSecret, session.token, session.tokenSecret)
+        val form = okhttp3.FormBody.Builder()
+            .apply { params.forEach { (key, value) -> add(key, value) } }
+            .build()
+        val request = Request.Builder()
+            .url(base.toHttpUrl())
+            .post(form)
+            .header(
+                "Authorization",
+                signer.authorizationHeader("POST", base, bodyParams = params),
+            )
+            .header("User-Agent", USER_AGENT)
+            .build()
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("Tumblr answered ${response.code}: ${body.take(300)}")
+            }
+        }
+    }
+
     /** One post by id, used to open the post an activity item points at. */
     suspend fun post(blog: String, id: String, session: Session? = null): TumblrPost? =
         withContext(Dispatchers.IO) {
@@ -303,6 +379,7 @@ data class TumblrPost(
     @SerialName("note_count") val noteCount: Int = 0,
     @SerialName("post_url") val postUrl: String = "",
     @SerialName("blog_name") val blogName: String = "",
+    @SerialName("reblog_key") val reblogKey: String = "",
     val tags: List<String> = emptyList(),
     val photos: List<Photo> = emptyList(),
     val trail: List<TrailEntry> = emptyList(),

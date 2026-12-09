@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,6 +95,7 @@ fun ActivityScreen(
     val scope = rememberCoroutineScope()
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
+    val actions = rememberPostActions(api, session)
 
     var refreshing by remember(blog) { mutableStateOf(false) }
     LaunchedEffect(loading) { if (!loading) refreshing = false }
@@ -120,6 +122,28 @@ fun ActivityScreen(
             error = failure.message ?: "could not load activity"
         }
         loading = false
+    }
+
+    fun loadMoreFeed() {
+        if (loadingMore || nextBefore == null) return
+        loadingMore = true
+        scope.launch {
+            runCatching { api.activity(blog, session, before = nextBefore) }
+                .onSuccess { page ->
+                    feed = feed + page.items
+                    nextBefore = page.nextBefore
+                    AppCache.activity.value = feed
+                }
+                .onFailure { error = it.message }
+            loadingMore = false
+        }
+    }
+
+    LaunchedEffect(listState, feed.size, nextBefore) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { last ->
+                if (feed.isNotEmpty() && last >= feed.size) loadMoreFeed()
+            }
     }
 
     Box(modifier.fillMaxSize()) {
@@ -183,11 +207,11 @@ fun ActivityScreen(
                     Column {
                     ActivityRow(
                         item = item,
-                        accent = coloursFor(
+                        accent = accentFor(
                             blog = item.fromBlog.ifBlank { item.targetBlog },
                             theme = cache.themeOf(item.fromBlog.ifBlank { item.targetBlog }),
                             base = MaterialTheme.colorScheme.background,
-                        ).accent,
+                        ),
                         opening = openingId == item.id,
                         onClick = {
                             val postId = item.targetPostId.ifBlank { item.postId }
@@ -221,19 +245,7 @@ fun ActivityScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
 
-                            else -> TextButton(onClick = {
-                                loadingMore = true
-                                scope.launch {
-                                    runCatching { api.activity(blog, session, before = nextBefore) }
-                                        .onSuccess { page ->
-                                            feed = feed + page.items
-                                            nextBefore = page.nextBefore
-                                            AppCache.activity.value = feed
-                                        }
-                                        .onFailure { error = it.message }
-                                    loadingMore = false
-                                }
-                            }) { Text("Load more") }
+                            else -> TextButton(onClick = { loadMoreFeed() }) { Text("Load more") }
                         }
                     }
                 }
@@ -255,13 +267,14 @@ fun ActivityScreen(
                 Surface(color = MaterialTheme.colorScheme.background) {
                     PostDetailScreen(
                         post = shown,
-                        colours = coloursFor(
+                        colours = cardColours(
                             blog = shown.blogName,
                             theme = cache.themeOf(shown.blogName),
                             base = MaterialTheme.colorScheme.surfaceVariant,
                         ),
                         api = api,
                         session = session,
+                        actions = actions,
                         onBack = { openPost = null },
                     )
                 }

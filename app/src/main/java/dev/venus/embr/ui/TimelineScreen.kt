@@ -28,6 +28,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import dev.venus.embr.data.AppCache
 import dev.venus.embr.data.BlogInfo
 import dev.venus.embr.data.Session
@@ -67,6 +70,10 @@ fun TimelineScreen(
     var openPost by remember(blog) { mutableStateOf<TumblrPost?>(null) }
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
+    val actions = rememberPostActions(api, session)
+    val scope = rememberCoroutineScope()
+    var loadingMore by remember(blog) { mutableStateOf(false) }
+    var exhausted by remember(blog) { mutableStateOf(false) }
 
     var refreshing by remember(blog) { mutableStateOf(false) }
     LaunchedEffect(state) { if (state !is FeedState.Loading) refreshing = false }
@@ -87,6 +94,38 @@ fun TimelineScreen(
         } catch (error: Exception) {
             FeedState.Failed(error.message ?: error::class.simpleName ?: "request failed")
         }
+    }
+
+    fun loadMore() {
+        val current = state as? FeedState.Ready ?: return
+        if (loadingMore || exhausted) return
+        loadingMore = true
+        scope.launch {
+            runCatching { api.blogPosts(blog, offset = current.posts.size, session = session) }
+                .onSuccess { page ->
+                    val known = current.posts.mapTo(HashSet()) {
+                        it.idString.ifEmpty { it.id.toString() }
+                    }
+                    val fresh = page.posts.filter {
+                        (it.idString.ifEmpty { it.id.toString() }) !in known
+                    }
+                    exhausted = fresh.isEmpty()
+                    val merged = current.posts + fresh
+                    state = FeedState.Ready(current.blog ?: page.blog, merged, page.totalPosts)
+                    AppCache.putTimeline(blog, merged)
+                }
+            loadingMore = false
+        }
+    }
+
+    LaunchedEffect(listState, state, exhausted) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { last ->
+                val count = (state as? FeedState.Ready)?.posts?.size ?: 0
+                if (!exhausted && !loadingMore && count > 0 && last >= count - 2) {
+                    loadMore()
+                }
+            }
     }
 
     Box(modifier.fillMaxSize()) {
@@ -133,13 +172,26 @@ fun TimelineScreen(
                 items(current.posts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
                     PostCard(
                         post = post,
-                        colours = coloursFor(
+                        colours = cardColours(
                             blog = post.blogName.ifBlank { blog },
                             theme = cache.themeOf(post.blogName.ifBlank { blog }),
                             base = MaterialTheme.colorScheme.surfaceVariant,
                         ),
+                        liked = actions.isLiked(post),
+                        onLike = { actions.toggleLike(post) },
+                        onReblog = { actions.beginReblog(post) },
                         onClick = { openPost = post },
                     )
+                }
+                item {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        if (loadingMore) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.height(26.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -159,13 +211,14 @@ fun TimelineScreen(
                 Surface(color = MaterialTheme.colorScheme.background) {
                     PostDetailScreen(
                         post = shown,
-                        colours = coloursFor(
+                        colours = cardColours(
                             blog = shown.blogName.ifBlank { blog },
                             theme = cache.themeOf(shown.blogName.ifBlank { blog }),
                             base = MaterialTheme.colorScheme.surfaceVariant,
                         ),
                         api = api,
                         session = session,
+                        actions = actions,
                         onBack = { openPost = null },
                     )
                 }

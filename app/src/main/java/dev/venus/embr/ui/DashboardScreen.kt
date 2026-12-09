@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +74,7 @@ fun DashboardScreen(
     var openPost by remember(session.token) { mutableStateOf<TumblrPost?>(null) }
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
+    val actions = rememberPostActions(api, session)
 
     var refreshing by remember(session.token) { mutableStateOf(false) }
     LaunchedEffect(loading) { if (!loading) refreshing = false }
@@ -117,6 +119,17 @@ fun DashboardScreen(
             }
             loadingMore = false
         }
+    }
+
+    // Infinite scroll: when the second-to-last card is visible, fetch the next
+    // page. The button at the end stays for the case where this does not fire.
+    LaunchedEffect(listState, posts.size, exhausted) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { last ->
+                if (!exhausted && !loadingMore && posts.isNotEmpty() && last >= posts.size - 3) {
+                    loadMore()
+                }
+            }
     }
 
     Box(modifier.fillMaxSize()) {
@@ -197,11 +210,14 @@ fun DashboardScreen(
                     PostCard(
                         post = post,
                         showBlog = true,
-                        colours = coloursFor(
+                        colours = cardColours(
                             blog = post.blogName,
                             theme = cache.themeOf(post.blogName),
                             base = MaterialTheme.colorScheme.surfaceVariant,
                         ),
+                        liked = actions.isLiked(post),
+                        onLike = { actions.toggleLike(post) },
+                        onReblog = { actions.beginReblog(post) },
                         onClick = { openPost = post },
                     )
                 }
@@ -244,13 +260,14 @@ fun DashboardScreen(
                 Surface(color = MaterialTheme.colorScheme.background) {
                     PostDetailScreen(
                         post = shown,
-                        colours = coloursFor(
+                        colours = cardColours(
                             blog = shown.blogName,
                             theme = cache.themeOf(shown.blogName),
                             base = MaterialTheme.colorScheme.surfaceVariant,
                         ),
                         api = api,
                         session = session,
+                        actions = actions,
                         onBack = { openPost = null },
                     )
                 }

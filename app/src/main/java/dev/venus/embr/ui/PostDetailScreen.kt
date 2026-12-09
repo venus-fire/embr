@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PersonAdd
@@ -84,6 +85,7 @@ import java.util.Locale
 fun PostDetailScreen(
     post: TumblrPost,
     colours: BlogColours?,
+    actions: PostActions? = null,
     api: TumblrApi,
     session: Session,
     onBack: () -> Unit,
@@ -336,6 +338,30 @@ fun PostDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f).clickable { openBlog(post.blogName) },
                     )
+                    if (actions != null) {
+                        IconButton(onClick = { actions.toggleLike(post) }) {
+                            Icon(
+                                imageVector = if (actions.isLiked(post)) {
+                                    Icons.Filled.Favorite
+                                } else {
+                                    Icons.Filled.FavoriteBorder
+                                },
+                                contentDescription = "Like",
+                                tint = if (actions.isLiked(post)) {
+                                    accent
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                        IconButton(onClick = { actions.beginReblog(post) }) {
+                            Icon(
+                                imageVector = Icons.Filled.Repeat,
+                                contentDescription = "Reblog",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     if (post.postUrl.isNotBlank()) {
                         IconButton(onClick = {
                             val intent = Intent(Intent.ACTION_VIEW, post.postUrl.toUri())

@@ -38,6 +38,7 @@ fun SettingsScreen(
     session: Session,
     onSignOut: () -> Unit,
     onBack: () -> Unit,
+    onOpenTheme: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
@@ -69,6 +70,18 @@ fun SettingsScreen(
             SettingRow(label = "Signed in as", value = session.userName.ifBlank { "unknown" })
             SettingRow(label = "Blog", value = session.blogName.ifBlank { "unknown" })
             SettingRow(label = "Access", value = "read and write, OAuth 1.0a")
+
+            Spacer(Modifier.height(12.dp))
+            SectionTitle("Appearance")
+            Text(
+                text = "Colours, per-blog accents, Material You",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenTheme() }
+                    .padding(vertical = 10.dp),
+            )
 
             Spacer(Modifier.height(12.dp))
             SectionTitle("Data")

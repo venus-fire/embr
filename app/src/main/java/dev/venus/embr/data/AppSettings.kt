@@ -1,0 +1,125 @@
+package dev.venus.embr.data
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+
+/**
+ * The colour roles the app actually uses. Every one of them is editable, and the
+ * defaults reproduce the original palette so a fresh install looks the same as it
+ * always did.
+ */
+enum class ThemeRole(val key: String, val label: String, val default: Long) {
+    Background("background", "Background", 0xFF14141A),
+    Surface("surface", "Top and bottom bars", 0xFF14141A),
+    SurfaceVariant("surfaceVariant", "Cards and dividers", 0xFF1F1C28),
+    Primary("primary", "Accent and links", 0xFFFF5E1F),
+    OnBackground("onBackground", "Text", 0xFFF2EBFF),
+    OnSurfaceVariant("onSurfaceVariant", "Muted text", 0xFFB9AECB),
+}
+
+/**
+ * Settings that survive a restart. Held as Compose state so a toggle redraws the
+ * app immediately rather than on the next launch.
+ */
+class AppSettings(context: Context) {
+
+    private val prefs = context.getSharedPreferences("embr_settings", Context.MODE_PRIVATE)
+
+    var perBlogColors: Boolean
+        get() = perBlogColorsState.value
+        set(value) {
+            perBlogColorsState.value = value
+            prefs.edit().putBoolean(KEY_PER_BLOG, value).apply()
+        }
+
+    var materialYou: Boolean
+        get() = materialYouState.value
+        set(value) {
+            materialYouState.value = value
+            prefs.edit().putBoolean(KEY_MATERIAL_YOU, value).apply()
+        }
+
+    var customPalette: Boolean
+        get() = customPaletteState.value
+        set(value) {
+            customPaletteState.value = value
+            prefs.edit().putBoolean(KEY_CUSTOM, value).apply()
+        }
+
+    private val perBlogColorsState = mutableStateOf(prefs.getBoolean(KEY_PER_BLOG, true))
+    private val materialYouState = mutableStateOf(prefs.getBoolean(KEY_MATERIAL_YOU, false))
+    private val customPaletteState = mutableStateOf(prefs.getBoolean(KEY_CUSTOM, false))
+
+    /** ARGB longs, one per role, so the picker can read them back as colours. */
+    private val colours = mutableStateMapOf<String, Long>()
+
+    init {
+        for (role in ThemeRole.entries) {
+            colours[role.key] = prefs.getLong(prefix(role), role.default)
+        }
+    }
+
+    fun color(role: ThemeRole): Color = Color(colours[role.key] ?: role.default)
+
+    fun hex(role: ThemeRole): String = String.format("#%06X", (colours[role.key] ?: role.default) and 0xFFFFFF)
+
+    fun setColor(role: ThemeRole, color: Color) {
+        val argb = argbOf(color)
+        colours[role.key] = argb
+        prefs.edit().putLong(prefix(role), argb).apply()
+    }
+
+    fun resetPalette() {
+        val editor = prefs.edit()
+        for (role in ThemeRole.entries) {
+            colours[role.key] = role.default
+            editor.putLong(prefix(role), role.default)
+        }
+        editor.apply()
+        customPalette = false
+    }
+
+    /** The Material colour scheme built from the palette. */
+    fun scheme(): ColorScheme {
+        val background = color(ThemeRole.Background)
+        val text = color(ThemeRole.OnBackground)
+        val accent = color(ThemeRole.Primary)
+        return darkColorScheme(
+            primary = accent,
+            onPrimary = if (luminance(accent) > 0.55f) Color(0xFF14141A) else Color(0xFFFFFFFF),
+            background = background,
+            onBackground = text,
+            surface = color(ThemeRole.Surface),
+            onSurface = text,
+            surfaceVariant = color(ThemeRole.SurfaceVariant),
+            onSurfaceVariant = color(ThemeRole.OnSurfaceVariant),
+        )
+    }
+
+    private fun prefix(role: ThemeRole) = "colour_${role.key}"
+
+    private companion object {
+        const val KEY_PER_BLOG = "per_blog_colours"
+        const val KEY_MATERIAL_YOU = "material_you"
+        const val KEY_CUSTOM = "custom_palette"
+    }
+}
+
+internal fun argbOf(color: Color): Long =
+    (color.alpha * 255f).toLong().shl(24) or
+        (color.red * 255f).toLong().shl(16) or
+        (color.green * 255f).toLong().shl(8) or
+        (color.blue * 255f).toLong()
+
+internal fun luminance(color: Color): Float =
+    0.2126f * color.red + 0.7152f * color.green + 0.0722f * color.blue
+
+/** The colour of the dot or spine a card uses when per-blog colours are off. */
+val themeRoleDefaults: Map<ThemeRole, Color>
+    get() = ThemeRole.entries.associateWith { Color(it.default) }
