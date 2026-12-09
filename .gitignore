@@ -1,0 +1,14 @@
+# build output
+build/
+app/build/
+.gradle/
+.kotlin/
+
+# machine-local and secret
+local.properties
+secret.properties
+
+# editor
+.idea/
+*.iml
+.DS_Store

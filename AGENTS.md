@@ -1,0 +1,120 @@
+# Ember
+
+What this is: an open-source Tumblr client for Android, no ads and no trackers,
+with a themable interface. Kotlin 2.1.20, Jetpack Compose, AGP 8.11.1,
+compileSdk 36, minSdk 26. Started 2026-12-09; currently a shell that builds and
+launches to a single centred "Ember" text.
+
+Scope decided with Venus on 2026-12-09: native Android in Kotlin rather than a
+web app or KMP, and authentication by whatever key the official client uses
+rather than a registered API app.
+
+## Build
+
+```bash
+export ANDROID_HOME=$HOME/Android/Sdk
+~/.local/opt/gradle/gradle-8.14.3/bin/gradle --no-daemon --console=plain assembleDebug
+```
+
+Artifact: `app/build/outputs/apk/debug/app-debug.apk`, about 18 MB debug.
+
+Gradle is not on PATH; it lives at `~/.local/opt/gradle/gradle-8.14.3`. The SDK
+is at `~/Android/Sdk`: platform android-36, build-tools 36.0.0, platform-tools,
+cmdline-tools/latest. `local.properties` points `sdk.dir` at it.
+
+**The JDK is pinned in `gradle.properties`** to
+`/home/linuxbrew/.linuxbrew/opt/openjdk@21`. Do not remove that line. AGP 8.11.1
+rejects OpenJDK 27 and the entire failure message is the bare string `27.0.1.1`,
+which reads like corruption rather than a version conflict. Homebrew's default
+`openjdk` formula is 27, so a shell without the pin fails every build.
+
+## Memory and disk
+
+This box has about 2 GiB available with Firefox, the Hermes gateway and the
+dashboard running, and the home filesystem sits around 97 percent full.
+
+A cold build holds a Gradle JVM at 1.5 GiB plus a Kotlin daemon at 1 GiB. The
+first build on 2026-12-09 exceeded a 420 s timeout and the gateway died with it.
+A warm incremental build is about 20 s. Close Firefox before a cold build or a
+clean, and keep `org.gradle.daemon=false` so a daemon does not sit resident
+between builds.
+
+Space held by the toolchain: `~/.gradle` 1.3 GB, `~/Android/Sdk` 764 MB,
+`app/build` 63 MB.
+
+## Where the state lives
+
+- `app/src/main/java/dev/venus/ember/` holds the Kotlin sources; `MainActivity`
+  is the only screen.
+- `app/src/main/AndroidManifest.xml` declares one real permission, INTERNET, and
+  no analytics, no location, no ad SDKs. Keep it that way; the whole point of
+  the app is that the list stays short.
+- `res/xml/data_extraction_rules.xml` excludes the credential and settings
+  shared-prefs from cloud backup and device transfer.
+- Theme colours live in Compose, not in `res/values/themes.xml`; the platform
+  theme exists only to keep the splash dark.
+
+## Authentication
+
+Solved on 2026-12-09. The "Ember" app is registered on Tumblr, app id 669803,
+with consumer key and secret in `secret.properties` at the repo root. That file
+is gitignored and must never be committed, pasted into a chat, or mailed.
+`app/build.gradle.kts` reads it into `BuildConfig.TUMBLR_CONSUMER_KEY`,
+`TUMBLR_CONSUMER_SECRET`, `TUMBLR_CALLBACK` and `TUMBLR_BLOG`, so a checkout
+without that file still configures, with empty strings.
+
+The earlier plan of lifting the official client's key is dead. `oauth/signpost`
+is present in `~/Projects/rea-work/downloads/tumblr_xapk/com.tumblr.apk`, its
+constant names appear in the dex, but the consumer key is passed by an
+R8-renamed caller and appears in no dex string, resource table, asset or native
+library.
+
+`TUMBLR_CALLBACK` is an https URL on the ngrok host, not a custom scheme:
+the registration form rejects anything whose domain it cannot parse. Ember
+therefore intercepts that URL in its WebView before navigation, so nothing has
+to be served there.
+
+Uninstalling or rotating: the key can be seen again at
+tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
+
+## Tests
+
+```bash
+export JAVA_HOME=/home/linuxbrew/.linuxbrew/opt/openjdk@21 ANDROID_HOME=$HOME/Android/Sdk
+~/.local/opt/gradle/gradle-8.14.3/bin/gradle --no-daemon --console=plain :app:testDebugUnitTest
+```
+
+`OAuth1Test` covers RFC 3986 encoding, URL normalisation, and base-string
+composition, then makes a live call to `POST /oauth/request_token`. That last
+test skips itself when `secret.properties` is absent, so a clean checkout stays
+green offline. It passing means Tumblr accepted the signature.
+
+## Branding
+
+`branding/` holds the Tumblr app-record icons. Two SVG sources, both rendered
+with ImageMagick, which has librsvg here:
+
+- `icon-source.svg` draws the full mark, a rounded tile on `#17131F` with a
+  three-tone flame and two sparks. It produces 128, 64 and 44.
+- `icon-source-small.svg` is the same flame without the border or sparks and
+  scaled up about ten percent, because the detailed version turns to noise at 32
+  and below. It produces 32 and 16.
+
+```bash
+cd ~/Projects/ember/branding
+magick icon-source.svg -resize 1024x1024 m.png
+for s in 128 64 44; do magick m.png -resize ${s}x${s} -background '#17131F' -alpha remove -alpha off -strip icon-${s}.png; done
+magick icon-source-small.svg -resize 1024x1024 s.png
+for s in 32 16; do magick s.png -resize ${s}x${s} -background '#17131F' -alpha remove -alpha off -strip icon-${s}.png; done
+rm -f m.png s.png
+```
+
+Every output is a fully opaque square with no alpha channel, which the 64px
+Application Page Icon demands. The palette is solid throughout, no tints, so the
+same colours are the app's own theme values.
+
+## Verification
+
+A build counts as good when `assembleDebug` exits 0 and
+`aapt2 dump badging app-debug.apk` shows only INTERNET plus AGP's injected
+`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- A flame: the ember mark, drawn as two strokes so it reads at 48dp. -->
+    <path
+        android:fillColor="#FF7A45"
+        android:pathData="M54,26c8,10 4,15 9,20c4,4 7,9 7,15c0,11 -9,19 -20,19c-11,0 -20,-8 -20,-19c0,-8 4,-13 8,-17c1,5 4,7 6,7c-2,-9 2,-17 10,-25z" />
+    <path
+        android:fillColor="#FFD6A5"
+        android:pathData="M54,54c4,5 2,8 4,10c2,2 3,4 3,6c0,5 -4,8 -8,8c-5,0 -8,-3 -8,-8c0,-4 2,-6 4,-8c1,2 2,3 3,3c-1,-4 1,-7 2,-11z" />
+</vector>

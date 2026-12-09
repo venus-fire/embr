@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Credentials never leave the device. -->
+        <exclude domain="sharedpref" path="ember_credentials.xml" />
+        <exclude domain="sharedpref" path="ember_settings.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="ember_credentials.xml" />
+    </device-transfer>
+</data-extraction-rules>
