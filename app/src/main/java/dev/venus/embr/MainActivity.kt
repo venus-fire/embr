@@ -3,26 +3,14 @@ package dev.venus.embr
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,14 +22,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.venus.embr.data.CredentialStore
-import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
 import dev.venus.embr.data.TumblrAuth
 import dev.venus.embr.ui.AuthScreen
-import dev.venus.embr.ui.DashboardScreen
-import dev.venus.embr.ui.LocalOpenBlog
+import dev.venus.embr.ui.HomeScaffold
 import dev.venus.embr.ui.SignInScreen
-import dev.venus.embr.ui.TimelineScreen
 
 /**
  * Embr's palette, solid colours only. Text and background come from here so
@@ -109,69 +94,11 @@ private fun EmbrRoot() {
 
         session == null -> SignInScreen(onSignIn = { signingIn = true })
 
-        else -> HomeScreen(
+        else -> HomeScaffold(
             api = api,
             session = session!!,
             fallbackBlog = configuredBlog,
         )
-    }
-}
-
-private enum class HomeTab { Dashboard, Blog }
-
-/**
- * Two feeds and a switch between them. The dashboard is what the user token
- * buys; the blog feed works with the consumer key alone, so it stays available
- * if the token is ever revoked.
- */
-@Composable
-private fun HomeScreen(api: TumblrApi, session: Session, fallbackBlog: String) {
-    var tab by remember { mutableStateOf(HomeTab.Dashboard) }
-    var viewingBlog by remember { mutableStateOf<String?>(null) }
-
-    CompositionLocalProvider(
-        LocalOpenBlog provides { name: String ->
-            if (name.isNotBlank()) {
-                viewingBlog = name
-                tab = HomeTab.Blog
-            }
-        },
-    ) {
-        Column(Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            HomeTab.entries.forEach { entry ->
-                FilterChip(
-                    selected = tab == entry,
-                    onClick = { tab = entry },
-                    label = { Text(entry.name) },
-                )
-            }
-        }
-
-        AnimatedContent(
-            targetState = tab,
-            transitionSpec = {
-                val forward = targetState.ordinal > initialState.ordinal
-                val direction = if (forward) 1 else -1
-                (slideInHorizontally { width -> direction * width / 5 } + fadeIn()) togetherWith
-                    (slideOutHorizontally { width -> -direction * width / 5 } + fadeOut())
-            },
-            label = "home-tab",
-        ) { current ->
-            when (current) {
-                HomeTab.Dashboard -> DashboardScreen(api = api, session = session)
-                HomeTab.Blog -> TimelineScreen(
-                    api = api,
-                    session = session,
-                    blog = viewingBlog ?: session.blogName.ifBlank { fallbackBlog },
-                    signedInAs = session.userName,
-                )
-            }
-        }
-        }
     }
 }
 

@@ -1,6 +1,9 @@
 package dev.venus.embr.ui
 
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /**
  * Opens a blog's timeline from anywhere it appears: a card's attribution, a
@@ -9,3 +12,14 @@ import androidx.compose.runtime.compositionLocalOf
  * layers.
  */
 val LocalOpenBlog = compositionLocalOf<(String) -> Unit> { {} }
+
+/**
+ * Says whether a post detail is covering its screen. The shell uses it to take
+ * the bottom navigation bar out of the way, since the detail screen brings its
+ * own bar and two stacked bars read as clutter.
+ */
+class DetailHost {
+    var isOpen by mutableStateOf(false)
+}
+
+val LocalDetailHost = compositionLocalOf { DetailHost() }

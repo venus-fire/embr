@@ -54,13 +54,15 @@ fun TimelineScreen(
     var attempt by remember(blog) { mutableStateOf(0) }
     val cache = remember(api) { BlogColourCache(api) }
     var openPost by remember(blog) { mutableStateOf<TumblrPost?>(null) }
+    val detailHost = LocalDetailHost.current
+    LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
 
-    LaunchedEffect(blog) { cache.load(listOf(blog)) }
+    LaunchedEffect(blog) { cache.load(listOf(blog), session) }
 
     LaunchedEffect(blog, attempt) {
         state = FeedState.Loading
         state = try {
-            val page = api.blogPosts(blog)
+            val page = api.blogPosts(blog, session = session)
             FeedState.Ready(page.blog, page.posts, page.totalPosts)
         } catch (error: Exception) {
             FeedState.Failed(error.message ?: error::class.simpleName ?: "request failed")

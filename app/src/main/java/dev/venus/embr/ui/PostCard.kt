@@ -184,7 +184,10 @@ internal fun fullChain(post: TumblrPost): List<Pair<String, String>> {
 internal fun htmlToText(html: String): String {
     val flat = Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY).toString()
     val paragraphs = flat.split("\n")
-        .map { it.trim() }
+        // Tumblr puts custom emoji in as image spans, which stringify to U+FFFC
+        // and draw on a phone as an empty box. Drop the placeholder rather than
+        // printing the box.
+        .map { it.replace("\uFFFC", "").trim() }
         .filter { it.isNotEmpty() }
     val collapsed = mutableListOf<String>()
     for (line in paragraphs) {

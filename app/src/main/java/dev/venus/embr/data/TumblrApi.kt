@@ -24,28 +24,46 @@ class TumblrApi(
         isLenient = true
     }
 
-    suspend fun blogPosts(blog: String, limit: Int = 20, offset: Int = 0): PostsResponse =
-        withContext(Dispatchers.IO) {
-            val url = "https://api.tumblr.com/v2/blog/$blog/posts".toHttpUrl().newBuilder()
-                .addQueryParameter("api_key", apiKey)
-                .addQueryParameter("limit", limit.toString())
-                .addQueryParameter("offset", offset.toString())
-                .build()
+    /**
+     * A blog's posts. Signed with the user token when there is one, because
+     * Tumblr hides some blogs from anonymous API access entirely: asking for
+     * shadowbignaturals with only a consumer key answers 404, and the same
+     * request signed with the account returns the blog normally.
+     */
+    suspend fun blogPosts(
+        blog: String,
+        limit: Int = 20,
+        offset: Int = 0,
+        session: Session? = null,
+    ): PostsResponse = withContext(Dispatchers.IO) {
+        val base = "https://api.tumblr.com/v2/blog/$blog/posts"
+        val params = linkedMapOf("limit" to limit.toString(), "offset" to offset.toString())
+        val builder = base.toHttpUrl().newBuilder()
+        params.forEach { (key, value) -> builder.addQueryParameter(key, value) }
 
-            val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
-
-            client.newCall(request).execute().use { response ->
-                val body = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    throw IOException("Tumblr answered ${response.code}: ${body.take(300)}")
-                }
-                val envelope = json.decodeFromString<PostsEnvelope>(body)
-                envelope.meta?.let { meta ->
-                    if (meta.status != 200) throw IOException("Tumblr said ${meta.status}: ${meta.msg}")
-                }
-                envelope.response
-            }
+        val auth = session?.let {
+            OAuth1(apiKey, consumerSecret, it.token, it.tokenSecret)
+                .authorizationHeader("GET", base, queryParams = params)
         }
+        if (auth == null) builder.addQueryParameter("api_key", apiKey)
+
+        val request = Request.Builder().url(builder.build())
+            .apply { if (auth != null) header("Authorization", auth) }
+            .header("User-Agent", USER_AGENT)
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("Tumblr answered ${response.code}: ${body.take(300)}")
+            }
+            val envelope = json.decodeFromString<PostsEnvelope>(body)
+            envelope.meta?.let { meta ->
+                if (meta.status != 200) throw IOException("Tumblr said ${meta.status}: ${meta.msg}")
+            }
+            envelope.response
+        }
+    }
 
     companion object {
         private const val USER_AGENT = "Embr/0.1 (Android)"
@@ -96,11 +114,19 @@ class TumblrApi(
     }
 
     /** Public blog metadata, including the theme colours the cards borrow. */
-    suspend fun blogInfo(blog: String): BlogInfo = withContext(Dispatchers.IO) {
-        val url = "https://api.tumblr.com/v2/blog/$blog/info".toHttpUrl().newBuilder()
-            .addQueryParameter("api_key", apiKey)
+    suspend fun blogInfo(blog: String, session: Session? = null): BlogInfo = withContext(Dispatchers.IO) {
+        val base = "https://api.tumblr.com/v2/blog/$blog/info"
+        val builder = base.toHttpUrl().newBuilder()
+        val auth = session?.let {
+            OAuth1(apiKey, consumerSecret, it.token, it.tokenSecret)
+                .authorizationHeader("GET", base)
+        }
+        if (auth == null) builder.addQueryParameter("api_key", apiKey)
+
+        val request = Request.Builder().url(builder.build())
+            .apply { if (auth != null) header("Authorization", auth) }
+            .header("User-Agent", USER_AGENT)
             .build()
-        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {

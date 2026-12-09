@@ -59,9 +59,11 @@ fun DashboardScreen(
     val scope = rememberCoroutineScope()
     val cache = remember(api) { BlogColourCache(api) }
     var openPost by remember(session.token) { mutableStateOf<TumblrPost?>(null) }
+    val detailHost = LocalDetailHost.current
+    LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
 
     LaunchedEffect(posts) {
-        cache.load(posts.map { it.blogName }.distinct())
+        cache.load(posts.map { it.blogName }.distinct(), session)
     }
 
     LaunchedEffect(session.token, attempt) {

@@ -144,6 +144,22 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
   `snapshotFlow` over the list state with a dead zone so finger noise cannot
   flicker it.
 
+- `ui/HomeScaffold.kt` is the shell: a bottom bar with Dashboard, My blog and
+  Notes, and a small stack of `EmbrDestination` values. Opening a blog pushes
+  onto that stack so system back returns to whatever you were reading, and the
+  three roots replace the stack rather than growing it.
+- `ui/NotesScreen.kt` collects notes across her recent posts. The v2 API has no
+  account-wide notes endpoint, so it takes her last few posts that carry notes
+  and merges their newest notes into one timeline: several requests, which is why
+  the post count is capped.
+- Blog and blog-info requests are signed with the user token whenever there is a
+  session. Tumblr hides some blogs from anonymous API access entirely:
+  `shadowbignaturals` answers 404 with only the consumer key and returns normally
+  when signed. Card colours come from blog info, so those fail silently on such
+  blogs without this.
+- Emoji arrive as image spans and stringify to U+FFFC, which draws as an empty
+  box; `htmlToText` strips that character.
+
 **The blog name has two hyphens.** Her blog is `venus--fire` ("the perceiver",
 about 550 posts). `venus-fire` with one hyphen is a different person's blog with
 a different title and 2805 posts, and pointing the app at it was a real

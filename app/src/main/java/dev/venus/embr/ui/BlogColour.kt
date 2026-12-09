@@ -3,6 +3,7 @@ package dev.venus.embr.ui
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.Color
 import dev.venus.embr.data.BlogTheme
+import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
 import kotlin.math.abs
 import kotlin.math.max
@@ -24,10 +25,10 @@ class BlogColourCache(private val api: TumblrApi) {
 
     fun themeOf(blog: String): BlogTheme? = themes[blog]
 
-    suspend fun load(blogs: Collection<String>) {
+    suspend fun load(blogs: Collection<String>, session: Session? = null) {
         for (blog in blogs) {
             if (blog.isBlank() || themes.containsKey(blog)) continue
-            themes[blog] = runCatching { api.blogInfo(blog).theme }.getOrNull()
+            themes[blog] = runCatching { api.blogInfo(blog, session).theme }.getOrNull()
         }
     }
 }
