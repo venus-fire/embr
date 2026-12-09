@@ -82,6 +82,20 @@ fun PostCard(
                     Spacer(Modifier.height(4.dp))
                 }
 
+                // On her own blog the card is attributed to her, which hides the
+                // fact that it is a reblog. Name the blog it came from instead.
+                val rootAuthor = post.trail.firstOrNull()?.blog?.name.orEmpty()
+                if (rootAuthor.isNotBlank() && !rootAuthor.equals(post.blogName, ignoreCase = true)) {
+                    val openBlog = LocalOpenBlog.current
+                    Text(
+                        text = "reblogged from $rootAuthor",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clickable { openBlog(rootAuthor) },
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
+
                 Text(
                     text = buildString {
                         append(formatDate(post.timestamp))

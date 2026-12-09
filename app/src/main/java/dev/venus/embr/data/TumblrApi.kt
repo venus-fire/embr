@@ -113,6 +113,65 @@ class TumblrApi(
         }
     }
 
+    /**
+     * A blog's activity feed: likes, reblogs, replies, follows, mentions and
+     * milestones on her own posts. This is the endpoint the Tumblr app's
+     * Activity tab reads, and it is documented under /notifications.
+     */
+    suspend fun activity(
+        blog: String,
+        session: Session,
+        before: Long? = null,
+        limit: Int = 20,
+    ): ActivityPage = withContext(Dispatchers.IO) {
+        val base = "https://api.tumblr.com/v2/blog/$blog/notifications"
+        val query = linkedMapOf("limit" to limit.toString())
+        if (before != null) query["before"] = before.toString()
+
+        val signer = OAuth1(apiKey, consumerSecret, session.token, session.tokenSecret)
+        val builder = base.toHttpUrl().newBuilder()
+        query.forEach { (key, value) -> builder.addQueryParameter(key, value) }
+        val request = Request.Builder().url(builder.build())
+            .header("Authorization", signer.authorizationHeader("GET", base, queryParams = query))
+            .header("User-Agent", USER_AGENT)
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("notifications answered ${response.code}: ${body.take(300)}")
+            }
+            val page = json.decodeFromString<ActivityEnvelope>(body).response
+            ActivityPage(
+                items = page.notifications,
+                nextBefore = page.links?.next?.queryParams?.before?.toLongOrNull(),
+            )
+        }
+    }
+
+    /** One post by id, used to open the post an activity item points at. */
+    suspend fun post(blog: String, id: String, session: Session? = null): TumblrPost? =
+        withContext(Dispatchers.IO) {
+            val base = "https://api.tumblr.com/v2/blog/$blog/posts"
+            val params = linkedMapOf("id" to id)
+            val builder = base.toHttpUrl().newBuilder()
+            params.forEach { (key, value) -> builder.addQueryParameter(key, value) }
+            val auth = session?.let {
+                OAuth1(apiKey, consumerSecret, it.token, it.tokenSecret)
+                    .authorizationHeader("GET", base, queryParams = params)
+            }
+            if (auth == null) builder.addQueryParameter("api_key", apiKey)
+            val request = Request.Builder().url(builder.build())
+                .apply { if (auth != null) header("Authorization", auth) }
+                .header("User-Agent", USER_AGENT)
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) return@withContext null
+                json.decodeFromString<PostsEnvelope>(body).response.posts.firstOrNull()
+            }
+        }
+
     /** Public blog metadata, including the theme colours the cards borrow. */
     suspend fun blogInfo(blog: String, session: Session? = null): BlogInfo = withContext(Dispatchers.IO) {
         val base = "https://api.tumblr.com/v2/blog/$blog/info"
@@ -329,6 +388,62 @@ data class Note(
 data class NotesPage(
     val notes: List<Note>,
     val totalNotes: Int,
+    val nextBefore: Long?,
+)
+
+@Serializable
+data class ActivityEnvelope(
+    val meta: Meta? = null,
+    val response: ActivityResponse = ActivityResponse(),
+)
+
+@Serializable
+data class ActivityResponse(
+    val notifications: List<ActivityItem> = emptyList(),
+    @SerialName("_links") val links: ActivityLinks? = null,
+)
+
+@Serializable
+data class ActivityLinks(
+    @SerialName("next") val next: ActivityLinkNext? = null,
+)
+
+@Serializable
+data class ActivityLinkNext(
+    @SerialName("query_params") val queryParams: ActivityQueryParams? = null,
+)
+
+@Serializable
+data class ActivityQueryParams(
+    val before: String? = null,
+)
+
+/**
+ * One item in the activity feed. Tumblr varies the schema per type, so almost
+ * everything is optional and the screen decides what it can say from what is
+ * present.
+ */
+@Serializable
+data class ActivityItem(
+    val id: String = "",
+    val type: String = "",
+    val timestamp: Long = 0,
+    val unread: Boolean = false,
+    @SerialName("target_post_id") val targetPostId: String = "",
+    @SerialName("post_id") val postId: String = "",
+    @SerialName("target_tumblelog_name") val targetBlog: String = "",
+    @SerialName("from_tumblelog_name") val fromBlog: String = "",
+    @SerialName("target_post_summary") val targetPostSummary: String = "",
+    @SerialName("added_text") val addedText: String? = null,
+    @SerialName("reply_text") val replyText: String? = null,
+    @SerialName("media_url") val mediaUrl: String = "",
+    val followed: Boolean = false,
+    val milestone: Int = 0,
+)
+
+/** A page of activity, with the cursor for the next page when there is one. */
+data class ActivityPage(
+    val items: List<ActivityItem>,
     val nextBefore: Long?,
 )
 

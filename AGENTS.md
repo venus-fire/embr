@@ -148,10 +148,17 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
   Notes, and a small stack of `EmbrDestination` values. Opening a blog pushes
   onto that stack so system back returns to whatever you were reading, and the
   three roots replace the stack rather than growing it.
-- `ui/NotesScreen.kt` collects notes across her recent posts. The v2 API has no
-  account-wide notes endpoint, so it takes her last few posts that carry notes
-  and merges their newest notes into one timeline: several requests, which is why
-  the post count is capped.
+- `ui/ActivityScreen.kt` is the Activity tab, and it reads the real endpoint:
+  `GET /v2/blog/{blog}/notifications` with OAuth, documented under
+  "Retrieve Blog's Activity Feed". It returns likes, reblogs, replies, follows,
+  mentions, asks, poll results and milestones, rolled up by default, with
+  `before` for pagination and `from_tumblog_name` / `target_post_summary` on each
+  item. An earlier attempt to fake this by aggregating notes across her posts was
+  wrong and has been deleted.
+- `data/AppCache.kt` holds the dashboard, each blog timeline, and the activity
+  feed in memory. It is what stops a tab switch from refetching everything; the
+  screens read it first and only hit the network on an empty cache or an explicit
+  retry. There is no expiry and no pull-to-refresh yet.
 - Blog and blog-info requests are signed with the user token whenever there is a
   session. Tumblr hides some blogs from anonymous API access entirely:
   `shadowbignaturals` answers 404 with only the consumer key and returns normally
@@ -159,6 +166,14 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
   blogs without this.
 - Emoji arrive as image spans and stringify to U+FFFC, which draws as an empty
   box; `htmlToText` strips that character.
+- Reblogged posts on a blog's own timeline show "reblogged from <blog>" under
+  the attribution, because the card otherwise credits her for someone else's
+  post. That line is a link like every other blog name.
+- **There is no direct-message endpoint in the v2 API.** Everything the docs
+  expose is listed in the API reference, and messaging is not in it. The web
+  client's internal endpoints are not reachable with the OAuth token; they need a
+  logged-in browser session, and shipping that cookie would hand the app full
+  account control and break the moment she logs out. DMs are not implemented.
 
 **The blog name has two hyphens.** Her blog is `venus--fire` ("the perceiver",
 about 550 posts). `venus-fire` with one hyphen is a different person's blog with

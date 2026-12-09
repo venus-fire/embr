@@ -37,7 +37,7 @@ import dev.venus.embr.data.TumblrApi
 sealed interface EmbrDestination {
     data object Dashboard : EmbrDestination
     data object MyBlog : EmbrDestination
-    data object Notes : EmbrDestination
+    data object Activity : EmbrDestination
     data class Blog(val name: String) : EmbrDestination
 }
 
@@ -87,7 +87,7 @@ fun HomeScaffold(api: TumblrApi, session: Session, fallbackBlog: String) {
                         blog = ownBlog,
                         signedInAs = session.userName,
                     )
-                    EmbrDestination.Notes -> NotesScreen(api = api, session = session)
+                    EmbrDestination.Activity -> ActivityScreen(api = api, session = session)
                     is EmbrDestination.Blog -> TimelineScreen(
                         api = api,
                         session = session,
@@ -119,11 +119,11 @@ fun HomeScaffold(api: TumblrApi, session: Session, fallbackBlog: String) {
                     )
                     BottomItem(
                         icon = Icons.Filled.Notifications,
-                        label = "Notes",
-                        selected = current is EmbrDestination.Notes,
+                        label = "Activity",
+                        selected = current is EmbrDestination.Activity,
                         onClick = {
                             stack.clear()
-                            stack.add(EmbrDestination.Notes)
+                            stack.add(EmbrDestination.Activity)
                         },
                     )
                 }

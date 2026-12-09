@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.venus.embr.data.AppCache
 import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
 import dev.venus.embr.data.TumblrPost
@@ -50,8 +51,8 @@ fun DashboardScreen(
     session: Session,
     modifier: Modifier = Modifier,
 ) {
-    var posts by remember(session.token) { mutableStateOf<List<TumblrPost>>(emptyList()) }
-    var loading by remember(session.token) { mutableStateOf(true) }
+    var posts by remember(session.token) { mutableStateOf(AppCache.dashboard.value) }
+    var loading by remember(session.token) { mutableStateOf(posts.isEmpty()) }
     var loadingMore by remember(session.token) { mutableStateOf(false) }
     var exhausted by remember(session.token) { mutableStateOf(false) }
     var error by remember(session.token) { mutableStateOf<String?>(null) }
@@ -67,12 +68,19 @@ fun DashboardScreen(
     }
 
     LaunchedEffect(session.token, attempt) {
+        // Switching tabs must not refetch what is already loaded.
+        if (attempt == 0 && AppCache.dashboard.value.isNotEmpty()) {
+            posts = AppCache.dashboard.value
+            loading = false
+            return@LaunchedEffect
+        }
         loading = true
         error = null
         exhausted = false
         try {
             val page = api.dashboard(session)
             posts = page
+            AppCache.dashboard.value = page
             exhausted = page.isEmpty()
         } catch (failure: Exception) {
             error = failure.message ?: failure::class.simpleName ?: "request failed"

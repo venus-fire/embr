@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.venus.embr.data.AppCache
 import dev.venus.embr.data.BlogInfo
 import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
@@ -50,7 +51,10 @@ fun TimelineScreen(
     signedInAs: String = "",
     modifier: Modifier = Modifier,
 ) {
-    var state by remember(blog) { mutableStateOf<FeedState>(FeedState.Loading) }
+    var state by remember(blog) {
+        val cached = AppCache.timeline(blog)
+        mutableStateOf(if (cached.isEmpty()) FeedState.Loading else FeedState.Ready(null, cached, cached.size))
+    }
     var attempt by remember(blog) { mutableStateOf(0) }
     val cache = remember(api) { BlogColourCache(api) }
     var openPost by remember(blog) { mutableStateOf<TumblrPost?>(null) }
@@ -60,9 +64,15 @@ fun TimelineScreen(
     LaunchedEffect(blog) { cache.load(listOf(blog), session) }
 
     LaunchedEffect(blog, attempt) {
+        val cached = AppCache.timeline(blog)
+        if (attempt == 0 && cached.isNotEmpty()) {
+            state = FeedState.Ready(null, cached, cached.size)
+            return@LaunchedEffect
+        }
         state = FeedState.Loading
         state = try {
             val page = api.blogPosts(blog, session = session)
+            AppCache.putTimeline(blog, page.posts)
             FeedState.Ready(page.blog, page.posts, page.totalPosts)
         } catch (error: Exception) {
             FeedState.Failed(error.message ?: error::class.simpleName ?: "request failed")
