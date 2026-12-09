@@ -77,6 +77,25 @@ to be served there.
 Uninstalling or rotating: the key can be seen again at
 tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
 
+## What exists
+
+- `MainActivity` sets Ember's colour scheme and hands off to `EmberRoot`, which
+  builds a `TumblrApi` from `BuildConfig` and shows the timeline. With no
+  credentials it falls back to a placeholder screen instead of a blank window.
+- `ui/TimelineScreen.kt` is a `LazyColumn` of post cards: date, title, first
+  photo, HTML body reduced to text, note count and up to four tags. Body text is
+  cut at 700 characters; full rendering needs a real HTML pass, which does not
+  exist yet.
+- `data/TumblrApi.kt` is the read-only public client. These endpoints need only
+  the consumer key, so the timeline works before any user authenticates. It
+  sends `limit` and `offset`; nothing drives `offset` yet, so there is no
+  infinite scroll.
+- `data/OAuth1.kt` and `data/TumblrAuth.kt` cover signing and the request-token
+  leg. The authorize and access-token legs are not written.
+
+Body text goes through `Html.fromHtml`, which flattens formatting and drops
+images embedded in a text post. Photos attached to a post render through Coil.
+
 ## Tests
 
 ```bash

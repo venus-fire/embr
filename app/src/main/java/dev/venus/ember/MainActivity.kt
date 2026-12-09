@@ -11,11 +11,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.venus.ember.data.TumblrApi
+import dev.venus.ember.ui.TimelineScreen
 
 /**
  * Ember's palette, solid colours only. Text and background come from here so
@@ -29,6 +32,8 @@ private val EmberColors = darkColorScheme(
     onBackground = Color(0xFFF2EBFF),
     surface = Color(0xFF14141A),
     onSurface = Color(0xFFF2EBFF),
+    surfaceVariant = Color(0xFF1F1C28),
+    onSurfaceVariant = Color(0xFFB9AECB),
 )
 
 class MainActivity : ComponentActivity() {
@@ -40,11 +45,25 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    Placeholder()
+                    EmberRoot()
                 }
             }
         }
     }
+}
+
+@Composable
+private fun EmberRoot() {
+    val apiKey = BuildConfig.TUMBLR_CONSUMER_KEY
+    val blog = BuildConfig.TUMBLR_BLOG
+
+    if (apiKey.isBlank() || blog.isBlank()) {
+        Placeholder()
+        return
+    }
+
+    val api = remember(apiKey) { TumblrApi(apiKey) }
+    TimelineScreen(api = api, blog = blog)
 }
 
 /** Stand-in until the timeline exists: names the app on the screen it opens to. */

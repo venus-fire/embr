@@ -1,0 +1,118 @@
+package dev.venus.ember.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
+
+/**
+ * Read-only access to the public v2 API. These endpoints take the consumer key
+ * only, with no user token, which is why the timeline works before login.
+ */
+class TumblrApi(
+    private val apiKey: String,
+    private val client: OkHttpClient = OkHttpClient(),
+) {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
+
+    suspend fun blogPosts(blog: String, limit: Int = 20, offset: Int = 0): PostsResponse =
+        withContext(Dispatchers.IO) {
+            val url = "https://api.tumblr.com/v2/blog/$blog/posts".toHttpUrl().newBuilder()
+                .addQueryParameter("api_key", apiKey)
+                .addQueryParameter("limit", limit.toString())
+                .addQueryParameter("offset", offset.toString())
+                .build()
+
+            val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw IOException("Tumblr answered ${response.code}: ${body.take(300)}")
+                }
+                val envelope = json.decodeFromString<PostsEnvelope>(body)
+                envelope.meta?.let { meta ->
+                    if (meta.status != 200) throw IOException("Tumblr said ${meta.status}: ${meta.msg}")
+                }
+                envelope.response
+            }
+        }
+
+    companion object {
+        private const val USER_AGENT = "Ember/0.1 (Android)"
+    }
+}
+
+@Serializable
+data class PostsEnvelope(
+    val meta: Meta? = null,
+    val response: PostsResponse = PostsResponse(),
+)
+
+@Serializable
+data class Meta(
+    val status: Int = 0,
+    val msg: String = "",
+)
+
+@Serializable
+data class PostsResponse(
+    val blog: BlogInfo? = null,
+    val posts: List<TumblrPost> = emptyList(),
+    @SerialName("total_posts") val totalPosts: Int = 0,
+)
+
+@Serializable
+data class BlogInfo(
+    val name: String = "",
+    val title: String = "",
+    val description: String = "",
+    val url: String = "",
+    val posts: Int = 0,
+)
+
+@Serializable
+data class TumblrPost(
+    val id: Long = 0,
+    @SerialName("id_string") val idString: String = "",
+    val type: String = "",
+    val date: String = "",
+    val timestamp: Long = 0,
+    val title: String? = null,
+    val body: String? = null,
+    val summary: String? = null,
+    val caption: String? = null,
+    @SerialName("note_count") val noteCount: Int = 0,
+    @SerialName("post_url") val postUrl: String = "",
+    @SerialName("blog_name") val blogName: String = "",
+    val tags: List<String> = emptyList(),
+    val photos: List<Photo> = emptyList(),
+)
+
+@Serializable
+data class Photo(
+    @SerialName("original_size") val originalSize: PhotoSize? = null,
+    @SerialName("alt_sizes") val altSizes: List<PhotoSize> = emptyList(),
+    val caption: String = "",
+) {
+    /** Smallest variant that is still at least [minWidth] wide, or the original. */
+    fun urlAtLeast(minWidth: Int): String {
+        val candidates = altSizes.filter { it.width >= minWidth }.sortedBy { it.width }
+        return candidates.firstOrNull()?.url ?: originalSize?.url ?: altSizes.firstOrNull()?.url ?: ""
+    }
+}
+
+@Serializable
+data class PhotoSize(
+    val url: String = "",
+    val width: Int = 0,
+    val height: Int = 0,
+)
