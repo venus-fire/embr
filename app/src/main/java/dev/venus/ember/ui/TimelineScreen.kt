@@ -47,7 +47,12 @@ private sealed interface FeedState {
 }
 
 @Composable
-fun TimelineScreen(api: TumblrApi, blog: String, modifier: Modifier = Modifier) {
+fun TimelineScreen(
+    api: TumblrApi,
+    blog: String,
+    signedInAs: String = "",
+    modifier: Modifier = Modifier,
+) {
     var state by remember(blog) { mutableStateOf<FeedState>(FeedState.Loading) }
     var attempt by remember(blog) { mutableStateOf(0) }
 
@@ -92,7 +97,7 @@ fun TimelineScreen(api: TumblrApi, blog: String, modifier: Modifier = Modifier) 
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item { FeedHeader(current.blog, current.total) }
+                item { FeedHeader(current.blog, current.total, signedInAs) }
                 items(current.posts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
                     PostCard(post)
                 }
@@ -102,7 +107,7 @@ fun TimelineScreen(api: TumblrApi, blog: String, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun FeedHeader(blog: BlogInfo?, total: Int) {
+private fun FeedHeader(blog: BlogInfo?, total: Int, signedInAs: String) {
     Column(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp)) {
         Text(
             text = blog?.title?.ifBlank { null } ?: blog?.name.orEmpty(),
@@ -117,6 +122,7 @@ private fun FeedHeader(blog: BlogInfo?, total: Int) {
                     ?: blog?.url?.removePrefix("https://")?.removePrefix("http://")?.removeSuffix("/")
                     ?: "")
                 if (total > 0) append("   ·   $total posts")
+                if (signedInAs.isNotBlank()) append("   ·   as $signedInAs")
             },
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

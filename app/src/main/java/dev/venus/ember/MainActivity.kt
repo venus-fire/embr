@@ -11,13 +11,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.venus.ember.data.CredentialStore
+import dev.venus.ember.data.Session
 import dev.venus.ember.data.TumblrApi
+import dev.venus.ember.data.TumblrAuth
+import dev.venus.ember.ui.AuthScreen
+import dev.venus.ember.ui.SignInScreen
 import dev.venus.ember.ui.TimelineScreen
 
 /**
@@ -55,18 +64,46 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun EmberRoot() {
     val apiKey = BuildConfig.TUMBLR_CONSUMER_KEY
-    val blog = BuildConfig.TUMBLR_BLOG
+    val consumerSecret = BuildConfig.TUMBLR_CONSUMER_SECRET
+    val configuredBlog = BuildConfig.TUMBLR_BLOG
+    val callback = BuildConfig.TUMBLR_CALLBACK
 
-    if (apiKey.isBlank() || blog.isBlank()) {
+    if (apiKey.isBlank() || consumerSecret.isBlank()) {
         Placeholder()
         return
     }
 
-    val api = remember(apiKey) { TumblrApi(apiKey) }
-    TimelineScreen(api = api, blog = blog)
+    val context = LocalContext.current
+    val store = remember { CredentialStore(context) }
+    var session by remember { mutableStateOf(store.load()) }
+    var signingIn by remember { mutableStateOf(false) }
+
+    val api = remember(apiKey, consumerSecret) { TumblrApi(apiKey, consumerSecret) }
+
+    when {
+        signingIn -> AuthScreen(
+            auth = remember { TumblrAuth(apiKey, consumerSecret, callback) },
+            api = api,
+            callbackPrefix = callback,
+            onAuthorized = { newSession ->
+                store.save(newSession)
+                session = newSession
+                signingIn = false
+            },
+            onCancel = { signingIn = false },
+        )
+
+        session == null -> SignInScreen(onSignIn = { signingIn = true })
+
+        else -> TimelineScreen(
+            api = api,
+            blog = session?.blogName?.takeIf { it.isNotBlank() } ?: configuredBlog,
+            signedInAs = session?.userName.orEmpty(),
+        )
+    }
 }
 
-/** Stand-in until the timeline exists: names the app on the screen it opens to. */
+/** Shown only when the build has no credentials, which should never ship. */
 @Composable
 private fun Placeholder() {
     Box(
@@ -74,8 +111,8 @@ private fun Placeholder() {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "Ember",
-            style = MaterialTheme.typography.displaySmall,
+            text = "Ember was built without Tumblr credentials",
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
         )

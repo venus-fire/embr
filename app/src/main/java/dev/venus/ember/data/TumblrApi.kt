@@ -16,6 +16,7 @@ import java.io.IOException
  */
 class TumblrApi(
     private val apiKey: String,
+    private val consumerSecret: String = "",
     private val client: OkHttpClient = OkHttpClient(),
 ) {
     private val json = Json {
@@ -48,6 +49,29 @@ class TumblrApi(
 
     companion object {
         private const val USER_AGENT = "Ember/0.1 (Android)"
+    }
+
+    /** The authenticated account, and with it the real blog name rather than a guess. */
+    suspend fun userInfo(session: Session): TumblrUser = withContext(Dispatchers.IO) {
+        val url = "https://api.tumblr.com/v2/user/info"
+        val signer = OAuth1(
+            consumerKey = apiKey,
+            consumerSecret = consumerSecret,
+            token = session.token,
+            tokenSecret = session.tokenSecret,
+        )
+        val request = Request.Builder().url(url)
+            .header("Authorization", signer.authorizationHeader("GET", url))
+            .header("User-Agent", USER_AGENT)
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("user/info answered ${response.code}: ${body.take(300)}")
+            }
+            json.decodeFromString<UserInfoEnvelope>(body).response.user
+        }
     }
 }
 
@@ -115,4 +139,33 @@ data class PhotoSize(
     val url: String = "",
     val width: Int = 0,
     val height: Int = 0,
+)
+
+@Serializable
+data class UserInfoEnvelope(
+    val meta: Meta? = null,
+    val response: UserInfoResponse = UserInfoResponse(),
+)
+
+@Serializable
+data class UserInfoResponse(
+    val user: TumblrUser = TumblrUser(),
+)
+
+@Serializable
+data class TumblrUser(
+    val name: String = "",
+    val blogs: List<UserBlog> = emptyList(),
+) {
+    val primaryBlog: UserBlog? get() = blogs.firstOrNull { it.primary } ?: blogs.firstOrNull()
+}
+
+@Serializable
+data class UserBlog(
+    val name: String = "",
+    val title: String = "",
+    val url: String = "",
+    val primary: Boolean = false,
+    val posts: Int = 0,
+    val followers: Int = 0,
 )

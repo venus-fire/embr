@@ -17,6 +17,7 @@ class OAuth1(
     private val token: String = "",
     private val tokenSecret: String = "",
     private val callback: String? = null,
+    private val verifier: String? = null,
 ) {
     fun authorizationHeader(
         method: String,
@@ -33,6 +34,7 @@ class OAuth1(
         )
         if (token.isNotEmpty()) oauth["oauth_token"] = token
         if (callback != null) oauth["oauth_callback"] = callback
+        if (verifier != null) oauth["oauth_verifier"] = verifier
 
         // The base string covers every parameter except oauth_signature.
         val signature = hmacSha1(

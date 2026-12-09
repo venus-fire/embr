@@ -90,11 +90,28 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
   the consumer key, so the timeline works before any user authenticates. It
   sends `limit` and `offset`; nothing drives `offset` yet, so there is no
   infinite scroll.
-- `data/OAuth1.kt` and `data/TumblrAuth.kt` cover signing and the request-token
-  leg. The authorize and access-token legs are not written.
+- `data/OAuth1.kt` and `data/TumblrAuth.kt` cover all three legs: request token,
+  authorize, access token. `ui/AuthScreen.kt` runs the authorize page in a
+  WebView and intercepts the redirect to `BuildConfig.TUMBLR_CALLBACK` before it
+  is fetched, so the verifier never leaves the process and nothing has to be
+  served at that address. A Custom Tab would keep the password out of the app's
+  own process but cannot be intercepted without a server hop; that trade is
+  documented in the file.
+- `data/CredentialStore.kt` keeps the user token in `ember_credentials`
+  SharedPreferences, the same file `res/xml/data_extraction_rules.xml` excludes
+  from backup and transfer. It is not encrypted, deliberately, and the file says
+  so.
+- After sign-in the timeline reads the primary blog from `/v2/user/info` rather
+  than trusting `tumblr.blog` in `secret.properties`.
+
+**The blog name has two hyphens.** Her blog is `venus--fire` ("the perceiver",
+about 550 posts). `venus-fire` with one hyphen is a different person's blog with
+a different title and 2805 posts, and pointing the app at it was a real
+confusion worth avoiding again.
 
 Body text goes through `Html.fromHtml`, which flattens formatting and drops
 images embedded in a text post. Photos attached to a post render through Coil.
+
 
 ## Tests
 
