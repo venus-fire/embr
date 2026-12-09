@@ -19,7 +19,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import dev.venus.embr.data.AppCache
 import dev.venus.embr.data.AppSettings
+import dev.venus.embr.data.CacheStore
+import dev.venus.embr.data.ThemeCache
+import dev.venus.embr.data.applyPersisted
+import dev.venus.embr.data.snapshotCache
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import dev.venus.embr.data.CredentialStore
 import dev.venus.embr.data.TumblrApi
 import dev.venus.embr.data.TumblrAuth
@@ -68,6 +77,32 @@ private fun EmbrRoot() {
     var signingIn by remember { mutableStateOf(false) }
 
     val api = remember(apiKey, consumerSecret) { TumblrApi(apiKey, consumerSecret) }
+
+    // Feeds and blog themes are written to disk, so a cold start shows the last
+    // snapshot instead of an empty screen and a burst of requests.
+    val cacheStore = remember(context) { CacheStore(context) }
+    var cacheLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        cacheStore.load()?.let { applyPersisted(it) }
+        cacheLoaded = true
+    }
+    LaunchedEffect(cacheLoaded) {
+        if (!cacheLoaded) return@LaunchedEffect
+        snapshotFlow {
+            listOf(
+                AppCache.dashboard.value.hashCode(),
+                AppCache.timelines.hashCode(),
+                AppCache.activity.value.hashCode(),
+                AppCache.likes.value.hashCode(),
+                AppCache.following.value.hashCode(),
+                ThemeCache.themes.hashCode(),
+            )
+        }
+            .collectLatest {
+                delay(1500)
+                cacheStore.save(snapshotCache())
+            }
+    }
 
     when {
         signingIn -> AuthScreen(

@@ -433,6 +433,9 @@ data class TumblrPost(
     val tags: List<String> = emptyList(),
     val photos: List<Photo> = emptyList(),
     @SerialName("video_url") val videoUrl: String = "",
+    @SerialName("audio_url") val audioUrl: String = "",
+    @SerialName("audio_source_url") val audioSourceUrl: String = "",
+    val audio: PostAudio? = null,
     val video: PostVideo? = null,
     @SerialName("thumbnail_url") val thumbnailUrl: String = "",
     @SerialName("thumbnail_width") val thumbnailWidth: Int = 0,
@@ -442,6 +445,35 @@ data class TumblrPost(
     /** The best video URL this post offers, preferring the modern field. */
     val playableVideoUrl: String
         get() = video?.url?.takeIf { it.isNotBlank() } ?: videoUrl
+
+    /** The best audio URL this post offers, preferring the modern field. */
+    val playableAudioUrl: String
+        get() = audio?.playableUrl?.takeIf { it.isNotBlank() } ?: audioUrl
+            .takeIf { it.isNotBlank() } ?: audioSourceUrl
+
+    /** What the audio player shows above the navigation bar. */
+    val audioTitle: String
+        get() = audio?.title?.takeIf { it.isNotBlank() } ?: title.orEmpty().ifBlank { blogName }
+
+    val audioArtist: String
+        get() = audio?.artist.orEmpty().ifBlank { blogName }
+
+    val audioArtUrl: String
+        get() = audio?.poster?.urlAtLeast(200)
+    ?: photos.firstOrNull()?.urlAtLeast(200)
+    ?: ""
+}
+
+@Serializable
+data class PostAudio(
+    val url: String = "",
+    @SerialName("source_url") val sourceUrl: String = "",
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    val poster: Photo? = null,
+) {
+    val playableUrl: String get() = url.takeIf { it.isNotBlank() } ?: sourceUrl
 }
 
 @Serializable
@@ -475,6 +507,12 @@ data class Photo(
     @SerialName("alt_sizes") val altSizes: List<PhotoSize> = emptyList(),
     val caption: String = "",
 ) {
+    fun widthOf(url: String): Int =
+        (altSizes.firstOrNull { it.url == url } ?: originalSize?.takeIf { it.url == url })?.width ?: 0
+
+    fun heightOf(url: String): Int =
+        (altSizes.firstOrNull { it.url == url } ?: originalSize?.takeIf { it.url == url })?.height ?: 0
+
     /** Smallest variant that is still at least [minWidth] wide, or the original. */
     fun urlAtLeast(minWidth: Int): String {
         val candidates = altSizes.filter { it.width >= minWidth }.sortedBy { it.width }

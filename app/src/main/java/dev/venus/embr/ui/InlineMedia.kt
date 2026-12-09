@@ -11,14 +11,33 @@ import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,12 +46,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import dev.venus.embr.data.AudioPlayer
+import dev.venus.embr.data.AudioTrack
+import dev.venus.embr.data.TumblrPost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,10 +79,12 @@ import java.util.concurrent.TimeUnit
 suspend fun saveToDownloads(
     context: Context,
     url: String,
-    isVideo: Boolean,
+    isVideo: Boolean = false,
+    isAudio: Boolean = false,
 ): String = withContext(Dispatchers.IO) {
-    val name = fileNameFor(url, isVideo)
+    val name = fileNameFor(url, isVideo || isAudio, isAudio)
     val mime = when {
+        isAudio -> "audio/mpeg"
         isVideo -> "video/mp4"
         name.endsWith(".png", true) -> "image/png"
         name.endsWith(".gif", true) -> "image/gif"
@@ -64,7 +95,7 @@ suspend fun saveToDownloads(
     val request = Request.Builder().url(url).header("User-Agent", "Embr/0.1 (Android)").build()
     val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
         .build()
 
     client.newCall(request).execute().use { response ->
@@ -101,14 +132,14 @@ suspend fun saveToDownloads(
     name
 }
 
-private fun fileNameFor(url: String, isVideo: Boolean): String {
+private fun fileNameFor(url: String, isMedia: Boolean, isAudio: Boolean): String {
     val clean = url.substringBefore('?').substringBefore('#')
     val raw = clean.substringAfterLast('/').ifBlank { "media" }
     val safe = raw.replace(Regex("[^A-Za-z0-9._-]"), "_")
-    val hasExtension = safe.contains('.')
     val withExtension = when {
-        hasExtension -> safe
-        isVideo -> "$safe.mp4"
+        safe.contains('.') -> safe
+        isAudio -> "$safe.mp3"
+        isMedia -> "$safe.mp4"
         else -> "$safe.jpg"
     }
     return withTimestamp(withExtension)
@@ -122,10 +153,33 @@ private fun withTimestamp(name: String): String {
     }
 }
 
+/** Saves [url] and tells the user where it went. */
+@Composable
+private fun rememberSaver(): (String, Boolean, Boolean) -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return remember(context, scope) {
+        { url: String, isVideo: Boolean, isAudio: Boolean ->
+            scope.launch {
+                val result = runCatching { saveToDownloads(context, url, isVideo, isAudio) }
+                val message = result.fold(
+                    onSuccess = { "Saved $it to Downloads/Embr" },
+                    onFailure = { "Could not save: ${it.message ?: "unknown error"}" },
+                )
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            }
+            Unit
+        }
+    }
+}
+
 /**
- * An image or a video inside a post. Tapping a video plays it in place, tapping
- * a photo calls [onClick], and holding either one saves it to Downloads, which
- * is the gesture the request asked for.
+ * An image or a video inside a post.
+ *
+ * Tapping a photo opens it full screen where it can be pinched and panned,
+ * tapping a video plays it in place, and holding either one saves it to
+ * Downloads. [width] and [height] come from the post when Tumblr supplies them,
+ * which is what makes an image fit the window rather than a fixed crop.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -133,38 +187,36 @@ fun InlineMedia(
     url: String,
     isVideo: Boolean = false,
     thumbnailUrl: String = "",
+    width: Int = 0,
+    height: Int = 0,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.FillWidth,
     contentDescription: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var playing by remember(url) { mutableStateOf(false) }
-    var saving by remember(url) { mutableStateOf(false) }
-
-    val save: () -> Unit = {
-        if (!saving) {
-            saving = true
-            scope.launch {
-                val result = runCatching { saveToDownloads(context, url, isVideo) }
-                val message = result.fold(
-                    onSuccess = { "Saved $it to Downloads/Embr" },
-                    onFailure = { "Could not save: ${it.message ?: "unknown error"}" },
-                )
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                saving = false
-            }
-        }
-    }
+    var showViewer by remember(url) { mutableStateOf(false) }
+    val save = rememberSaver()
 
     Box(
-        modifier = modifier.combinedClickable(
-            onClick = {
-                if (isVideo) playing = true else onClick?.invoke()
-            },
-            onLongClick = save,
-        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (!isVideo && width > 0 && height > 0) {
+                    Modifier.aspectRatio(width.toFloat() / height.toFloat().coerceAtLeast(1f))
+                } else {
+                    Modifier
+                }
+            )
+            .clip(RoundedCornerShape(10.dp))
+            .combinedClickable(
+                onClick = {
+                    when {
+                        isVideo -> playing = true
+                        else -> showViewer = true
+                    }
+                },
+                onLongClick = { save(url, isVideo, false) },
+            ),
     ) {
         if (isVideo && playing) {
             AndroidView(
@@ -184,7 +236,7 @@ fun InlineMedia(
                 model = if (isVideo && thumbnailUrl.isNotBlank()) thumbnailUrl else url,
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = contentScale,
+                contentScale = if (isVideo) ContentScale.Crop else ContentScale.FillWidth,
             )
             if (isVideo) {
                 Box(
@@ -201,6 +253,255 @@ fun InlineMedia(
                         modifier = Modifier.size(32.dp),
                     )
                 }
+            }
+        }
+    }
+
+    if (showViewer) {
+        ImageViewer(url = url, description = contentDescription) { showViewer = false }
+    }
+}
+
+/**
+ * Full screen image: pinch to zoom, drag to pan, double tap to snap between fit
+ * and 2.5x, and holding it saves it.
+ */
+@Composable
+fun ImageViewer(url: String, description: String?, onClose: () -> Unit) {
+    var scale by remember { mutableStateOf(1f) }
+    var offsetX by remember { mutableStateOf(0f) }
+    var offsetY by remember { mutableStateOf(0f) }
+    val save = rememberSaver()
+
+    val transformable = rememberTransformableState { zoomChange, panChange, _ ->
+        scale = (scale * zoomChange).coerceIn(1f, 5f)
+        if (scale > 1f) {
+            offsetX += panChange.x
+            offsetY += panChange.y
+        } else {
+            offsetX = 0f
+            offsetY = 0f
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            AsyncImage(
+                model = url,
+                contentDescription = description,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(
+                        scaleX = scale,
+                        scaleY = scale,
+                        translationX = offsetX,
+                        translationY = offsetY,
+                    )
+                    .transformable(transformable)
+                    .pointerInput(url) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (scale > 1f) {
+                                    scale = 1f
+                                    offsetX = 0f
+                                    offsetY = 0f
+                                } else {
+                                    scale = 2.5f
+                                }
+                            },
+                            onLongPress = { save(url, false, false) },
+                        )
+                    },
+            )
+
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Close",
+                    tint = Color.White,
+                )
+            }
+            IconButton(
+                onClick = { save(url, false, false) },
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Download,
+                    contentDescription = "Save image",
+                    tint = Color.White,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * An audio post, drawn as a short card: title, artist, play button and a
+ * download. Starting one hands it to [AudioPlayer], which keeps playing after
+ * the card scrolls away.
+ */
+@Composable
+fun AudioPostCard(post: TumblrPost, accent: Color, modifier: Modifier = Modifier) {
+    val url = post.playableAudioUrl
+    if (url.isBlank()) return
+    val key = post.idString.ifEmpty { post.id.toString() }
+    val track = AudioTrack(
+        key = key,
+        url = url,
+        title = post.audioTitle,
+        artist = post.audioArtist,
+        artUrl = post.audioArtUrl,
+    )
+    val isPlaying = AudioPlayer.current?.key == key && AudioPlayer.playing
+    val save = rememberSaver()
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.25f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (track.artUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = track.artUrl,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        tint = accent,
+                    )
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = track.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = track.artist,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = { AudioPlayer.play(track) }) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    tint = accent,
+                )
+            }
+            IconButton(onClick = { save(url, false, true) }) {
+                Icon(
+                    imageVector = Icons.Filled.Download,
+                    contentDescription = "Save audio",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The thin card above the navigation bar, shown while audio is playing and its
+ * own post has scrolled out of sight.
+ */
+@Composable
+fun MiniAudioCard(modifier: Modifier = Modifier) {
+    val track = AudioPlayer.current ?: return
+    if (!AudioPlayer.showMini) return
+    val save = rememberSaver()
+
+    Card(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (track.artUrl.isNotBlank()) {
+                AsyncImage(
+                    model = track.artUrl,
+                    contentDescription = null,
+                    modifier = Modifier.size(32.dp).clip(RoundedCornerShape(6.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = track.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = track.artist,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = { AudioPlayer.toggle() }, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = if (AudioPlayer.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (AudioPlayer.playing) "Pause" else "Play",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            IconButton(
+                onClick = { save(track.url, false, true) },
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Download,
+                    contentDescription = "Save audio",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            IconButton(onClick = { AudioPlayer.stop() }, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Stop",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
     }

@@ -49,13 +49,6 @@ fun MessagesScreen(modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 2.dp),
         )
-        Text(
-            text = "Tumblr's own messenger. Signing in here is separate from Embr's " +
-                "access, because the public API has no messaging endpoint.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-        )
 
         AndroidView(
             modifier = Modifier.fillMaxWidth().weight(1f, fill = true),

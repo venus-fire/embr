@@ -1,0 +1,99 @@
+package dev.venus.embr.data
+
+import android.content.Context
+import androidx.compose.runtime.mutableStateMapOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+
+/**
+ * Blog themes, kept process-wide and shared by every screen. This was per-API
+ * before, which meant two API instances could each pay for the same blog, and
+ * nothing was written to disk.
+ */
+object ThemeCache {
+    val themes = mutableStateMapOf<String, BlogTheme?>()
+}
+
+/**
+ * What the app remembers between launches: the feeds it was showing and every
+ * blog theme it has learned. Written as one JSON file in the app's files
+ * directory, which survives a cache clear but not a data wipe.
+ */
+@Serializable
+data class PersistedCache(
+    val dashboard: List<TumblrPost> = emptyList(),
+    val timelines: Map<String, List<TumblrPost>> = emptyMap(),
+    val activity: List<ActivityItem> = emptyList(),
+    val likes: List<TumblrPost> = emptyList(),
+    val likesTotal: Int = 0,
+    val following: List<FollowedBlog> = emptyList(),
+    val followingTotal: Int = 0,
+    val themes: Map<String, BlogTheme?> = emptyMap(),
+    val myBlogs: List<UserBlog> = emptyList(),
+)
+
+class CacheStore(context: Context) {
+
+    private val file = File(context.filesDir, "embr-cache.json")
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    suspend fun load(): PersistedCache? = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!file.exists()) return@runCatching null
+            json.decodeFromString<PersistedCache>(file.readText())
+        }.getOrNull()
+    }
+
+    suspend fun save(cache: PersistedCache) = withContext(Dispatchers.IO) {
+        runCatching {
+            // Write beside the real file and rename, so a kill mid-write cannot
+            // leave a truncated cache that fails to parse on next launch.
+            val temp = File(file.parentFile, "${file.name}.tmp")
+            temp.writeText(json.encodeToString(PersistedCache.serializer(), cache))
+            if (!temp.renameTo(file)) {
+                file.writeText(temp.readText())
+                temp.delete()
+            }
+        }
+        Unit
+    }
+
+    suspend fun clear() = withContext(Dispatchers.IO) {
+        runCatching { file.delete() }
+        Unit
+    }
+}
+
+/** Fills the in-memory caches from a stored snapshot. */
+fun applyPersisted(cache: PersistedCache) {
+    AppCache.dashboard.value = cache.dashboard
+    AppCache.timelines.clear()
+    AppCache.timelines.putAll(cache.timelines)
+    AppCache.activity.value = cache.activity
+    AppCache.likes.value = cache.likes
+    AppCache.likesTotal.value = cache.likesTotal
+    AppCache.following.value = cache.following
+    AppCache.followingTotal.value = cache.followingTotal
+    AppCache.myBlogs.value = cache.myBlogs
+    ThemeCache.themes.clear()
+    ThemeCache.themes.putAll(cache.themes)
+}
+
+/** The snapshot to write. */
+fun snapshotCache(): PersistedCache = PersistedCache(
+    dashboard = AppCache.dashboard.value,
+    timelines = AppCache.timelines.toMap(),
+    activity = AppCache.activity.value,
+    likes = AppCache.likes.value,
+    likesTotal = AppCache.likesTotal.value,
+    following = AppCache.following.value,
+    followingTotal = AppCache.followingTotal.value,
+    themes = ThemeCache.themes.toMap(),
+    myBlogs = AppCache.myBlogs.value,
+)

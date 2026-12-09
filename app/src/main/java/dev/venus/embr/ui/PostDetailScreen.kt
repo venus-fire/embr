@@ -193,8 +193,8 @@ fun PostDetailScreen(
                         url = post.playableVideoUrl,
                         isVideo = true,
                         thumbnailUrl = post.thumbnailUrl,
-                        modifier = Modifier.fillMaxWidth().height(320.dp),
-                        contentScale = ContentScale.Crop,
+                        width = post.video?.width ?: post.thumbnailWidth,
+                        height = post.video?.height ?: post.thumbnailHeight,
                     )
                 }
             }
@@ -205,12 +205,22 @@ fun PostDetailScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         trailImages.forEach { image ->
                             InlineMedia(
-                                url = image,
-                                modifier = Modifier.fillMaxWidth().height(320.dp),
-                                contentScale = ContentScale.Crop,
+                                url = image.url,
+                                width = image.width,
+                                height = image.height,
                             )
                         }
                     }
+                }
+            }
+
+            if (post.playableAudioUrl.isNotBlank()) {
+                item {
+                    Spacer(Modifier.height(14.dp))
+                    AudioPostCard(
+                        post = post,
+                        accent = colors?.accent ?: MaterialTheme.colorScheme.primary,
+                    )
                 }
             }
 
@@ -223,9 +233,9 @@ fun PostDetailScreen(
                             if (url.isNotBlank()) {
                                 InlineMedia(
                                     url = photo.urlAtLeast(1280),
+                                    width = photo.widthOf(photo.urlAtLeast(1280)),
+                                    height = photo.heightOf(photo.urlAtLeast(1280)),
                                     contentDescription = photo.caption.takeIf { it.isNotBlank() },
-                                    modifier = Modifier.fillMaxWidth().height(320.dp),
-                                    contentScale = ContentScale.Crop,
                                 )
                                 val caption = htmlToText(photo.caption)
                                 if (caption.isNotBlank()) {
@@ -383,13 +393,12 @@ fun PostDetailScreen(
                                 },
                             )
                         }
-                        IconButton(onClick = { actions.beginReblog(post) }) {
-                            Icon(
-                                imageVector = Icons.Filled.Repeat,
-                                contentDescription = "Reblog",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        ReblogButton(
+                            actions = actions,
+                            post = post,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            iconSize = 24.dp,
+                        )
                     }
                     if (post.postUrl.isNotBlank()) {
                         IconButton(onClick = {

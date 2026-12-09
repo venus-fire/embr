@@ -61,6 +61,7 @@ fun PostCard(
     onLike: (() -> Unit)? = null,
     onDoubleTap: (() -> Unit)? = null,
     onReblog: (() -> Unit)? = null,
+    actions: PostActions? = null,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -142,29 +143,26 @@ fun PostCard(
                 }
 
                 post.photos.forEach { photo ->
-                    val url = photo.urlAtLeast(640)
+                    val url = photo.urlAtLeast(1280)
                     if (url.isNotBlank()) {
                         Spacer(Modifier.height(10.dp))
                         InlineMedia(
-                            url = photo.urlAtLeast(1280),
+                            url = url,
+                            width = photo.widthOf(url),
+                            height = photo.heightOf(url),
                             contentDescription = photo.caption.takeIf { it.isNotBlank() },
-                            modifier = Modifier.fillMaxWidth().height(240.dp),
-                            contentScale = ContentScale.Crop,
-                            onClick = onClick,
                         )
                     }
                 }
 
                 // Images inside a reblog chain live in the trail's HTML, not in
                 // `photos`, so a reblogged picture would otherwise be invisible.
-                val trailImages = imagesInHtml(post)
-                for (image in trailImages) {
+                for (image in imagesInHtml(post)) {
                     Spacer(Modifier.height(10.dp))
                     InlineMedia(
-                        url = image,
-                        modifier = Modifier.fillMaxWidth().height(240.dp),
-                        contentScale = ContentScale.Crop,
-                        onClick = onClick,
+                        url = image.url,
+                        width = image.width,
+                        height = image.height,
                     )
                 }
 
@@ -176,9 +174,14 @@ fun PostCard(
                         isVideo = true,
                         thumbnailUrl = post.thumbnailUrl
                             .ifBlank { post.photos.firstOrNull()?.urlAtLeast(640).orEmpty() },
-                        modifier = Modifier.fillMaxWidth().height(240.dp),
-                        contentScale = ContentScale.Crop,
+                        width = post.video?.width ?: post.thumbnailWidth,
+                        height = post.video?.height ?: post.thumbnailHeight,
                     )
+                }
+
+                if (post.playableAudioUrl.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    AudioPostCard(post = post, accent = accent)
                 }
 
                 textBlocks(post).forEachIndexed { index, block ->
@@ -219,8 +222,14 @@ fun PostCard(
                             )
                         }
                     }
-                    if (onReblog != null) {
-                        IconButton(onClick = onReblog) {
+                    when {
+                        actions != null -> ReblogButton(
+                            actions = actions,
+                            post = post,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        onReblog != null -> IconButton(onClick = onReblog) {
                             Icon(
                                 imageVector = Icons.Filled.Repeat,
                                 contentDescription = "Reblog",
@@ -247,7 +256,9 @@ fun PostCard(
  * inside a reblog's HTML. Emoji spans are filtered out, because Tumblr serves
  * custom emoji as small images and they would render as post images.
  */
-internal fun imagesInHtml(post: TumblrPost): List<String> {
+data class TrailImage(val url: String, val width: Int, val height: Int)
+
+internal fun imagesInHtml(post: TumblrPost): List<TrailImage> {
     val html = buildList {
         add(post.body.orEmpty())
         add(post.caption.orEmpty())
@@ -264,12 +275,14 @@ internal fun imagesInHtml(post: TumblrPost): List<String> {
                 ?: return@mapNotNull null
             val width = Regex("width=\"?(\\d+)", RegexOption.IGNORE_CASE)
                 .find(attrs)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            val height = Regex("height=\"?(\\d+)", RegexOption.IGNORE_CASE)
+                .find(attrs)?.groupValues?.get(1)?.toIntOrNull() ?: 0
             when {
                 !src.startsWith("http") -> null
                 width in 1..63 -> null
                 src.contains("emoji", ignoreCase = true) -> null
                 known.any { it == src } -> null
-                else -> src
+                else -> TrailImage(src, width, height)
             }
         }
         .distinct()

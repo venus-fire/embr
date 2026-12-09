@@ -86,6 +86,7 @@ fun TimelineScreen(
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
     val actions = rememberPostActions(api, session)
+    TrackTopLevelScroll(listState)
     val scope = rememberCoroutineScope()
     var loadingMore by remember(blog) { mutableStateOf(false) }
     var exhausted by remember(blog) { mutableStateOf(false) }
@@ -209,7 +210,7 @@ fun TimelineScreen(
                         ),
                         liked = actions.isLiked(post),
                         onLike = { actions.toggleLike(post) },
-                        onReblog = { actions.beginReblog(post) },
+                        actions = actions,
                         onDoubleTap = { actions.toggleLike(post) },
                         onClick = { openPost = post },
                     )

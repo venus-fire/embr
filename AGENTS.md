@@ -311,3 +311,27 @@ A build counts as good when `assembleDebug` exits 0 and
   British-spelled keys once so an upgrade keeps the palette.
 - The Messages tab is a WebView on tumblr.com/messaging. There is still no
   messaging API; the screen says so, and the second sign-in is the price.
+
+### Persistence, media viewer, audio and the blog picker (2026-12-09)
+
+- `data/Persistence.kt` writes the feeds and every blog theme to
+  `filesDir/embr-cache.json`, debounced 1.5 s after a change and written through
+  a temp file then renamed. A cold start paints the last snapshot before any
+  request goes out. Themes now live in `ThemeCache`, shared by every screen,
+  instead of inside one `BlogColorCache` instance.
+- Tapping an image opens `ImageViewer`: full screen, pinch and drag, double tap
+  for 2.5x, hold to save. It no longer opens the post. A card tap still does.
+- Images size themselves from the post's own width and height, so a tall photo
+  is tall rather than cropped into a 240 dp band. `imagesInHtml` parses the same
+  dimensions out of reblog HTML.
+- `data/AudioPlayer.kt` is one `MediaPlayer` for the whole app. Starting a track
+  stops the previous one. `InlineMedia.kt` renders the audio card and
+  `MiniAudioCard`, which appears above the navigation bar only when the playing
+  post has scrolled out of view; the feeds report visible post keys through
+  `TrackTopLevelScroll`.
+- Holding the reblog button opens `ReblogPickerOverlay`: a small "Reblog to" list
+  positioned above the finger. Dragging selects a row, lifting sends the reblog
+  to that blog, releasing outside cancels. The destination blog is passed to
+  `sendReblog`, which used to hardcode the session's blog.
+- The navigation bar hides while scrolling down and returns on the way up,
+  driven by `LocalHideNavBar` from `TrackTopLevelScroll`.

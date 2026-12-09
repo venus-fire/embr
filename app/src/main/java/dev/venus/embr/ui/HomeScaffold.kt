@@ -2,9 +2,12 @@ package dev.venus.embr.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
@@ -104,6 +107,7 @@ fun HomeScaffold(
     val ownBlog = session.blogName.ifBlank { fallbackBlog }
     var myBlog by remember(session.token) { mutableStateOf(ownBlog) }
     val detailHost = remember { DetailHost() }
+    var barHidden by remember { mutableStateOf(false) }
     val scrollStates = remember { mutableStateMapOf<String, LazyListState>() }
     val savedOffsets = remember { mutableStateMapOf<String, Pair<Int, Int>>() }
     val scope = rememberCoroutineScope()
@@ -159,6 +163,7 @@ fun HomeScaffold(
             }
         },
         LocalDetailHost provides detailHost,
+        LocalHideNavBar provides { hidden -> barHidden = hidden },
         LocalOpenSettings provides {
             if (stack.last() !is EmbrDestination.Settings) stack.add(EmbrDestination.Settings)
         },
@@ -252,6 +257,13 @@ fun HomeScaffold(
             }
 
             if (!detailHost.isOpen) {
+                MiniAudioCard()
+
+                AnimatedVisibility(
+                    visible = !barHidden,
+                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+                ) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     BottomItem(
                         icon = Icons.Filled.Home,
@@ -277,6 +289,7 @@ fun HomeScaffold(
                         selected = current is EmbrDestination.Messages,
                         onClick = { onRootPressed(EmbrDestination.Messages) },
                     )
+                }
                 }
             }
         }

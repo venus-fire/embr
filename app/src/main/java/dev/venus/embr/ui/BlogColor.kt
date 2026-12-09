@@ -2,10 +2,10 @@ package dev.venus.embr.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.Color
 import dev.venus.embr.data.BlogTheme
 import dev.venus.embr.data.Session
+import dev.venus.embr.data.ThemeCache
 import dev.venus.embr.data.TumblrApi
 import kotlin.math.abs
 import kotlin.math.max
@@ -23,14 +23,13 @@ data class BlogColors(
  * the life of the process.
  */
 class BlogColorCache(private val api: TumblrApi) {
-    private val themes = mutableStateMapOf<String, BlogTheme?>()
 
-    fun themeOf(blog: String): BlogTheme? = themes[blog]
+    fun themeOf(blog: String): BlogTheme? = ThemeCache.themes[blog]
 
     suspend fun load(blogs: Collection<String>, session: Session? = null) {
         for (blog in blogs) {
-            if (blog.isBlank() || themes.containsKey(blog)) continue
-            themes[blog] = runCatching { api.blogInfo(blog, session).theme }.getOrNull()
+            if (blog.isBlank() || ThemeCache.themes.containsKey(blog)) continue
+            ThemeCache.themes[blog] = runCatching { api.blogInfo(blog, session).theme }.getOrNull()
         }
     }
 }

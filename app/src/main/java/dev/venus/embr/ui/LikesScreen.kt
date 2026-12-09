@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -73,6 +74,7 @@ fun LikesScreen(
     val scope = rememberCoroutineScope()
     val cache = remember(api) { BlogColorCache(api) }
     val actions = rememberPostActions(api, session)
+    TrackTopLevelScroll(listState)
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
     LaunchedEffect(loading) { if (!loading) refreshing = false }
@@ -197,8 +199,7 @@ fun LikesScreen(
                         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                     }
 
-                    items(posts.size) { index ->
-                        val post = posts[index]
+                    items(posts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
                         PostCard(
                             post = post,
                             showBlog = true,
@@ -209,7 +210,7 @@ fun LikesScreen(
                             ),
                             liked = actions.isLiked(post),
                             onLike = { actions.toggleLike(post) },
-                            onReblog = { actions.beginReblog(post) },
+                            actions = actions,
                             onDoubleTap = { actions.toggleLike(post) },
                             onClick = { openPost = post },
                         )
