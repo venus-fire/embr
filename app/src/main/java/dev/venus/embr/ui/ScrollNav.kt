@@ -127,7 +127,19 @@ fun RememberPosition(
                 ?.plus(headerCount)
         }
         if (byKey != null) {
-            listState.scrollToItem(byKey, saved?.second ?: 0)
+            // Row first, pixels second. A row above that has not been measured yet
+            // (a photo still decoding, a long reblog still laying out) clamps the
+            // offset when both are asked for at once, which is why only some posts
+            // left the position a little off. Applying the offset after the list
+            // has measured the rows lands it exactly.
+            listState.scrollToItem(byKey)
+            val wanted = saved?.second ?: 0
+            if (wanted != 0) {
+                // Applied once the rows have been measured, so the offset is not
+                // clamped away by a row that has not reported its height yet.
+                kotlinx.coroutines.delay(60)
+                listState.scrollToItem(byKey, wanted)
+            }
             settled.value = true
             android.util.Log.i("Embr", "restored $key to row $byKey by post id")
         } else if (saved != null && saved.first > 0) {
@@ -142,10 +154,20 @@ fun RememberPosition(
 
     androidx.compose.runtime.LaunchedEffect(key, listState) {
         androidx.compose.runtime.snapshotFlow {
-            val index = listState.firstVisibleItemIndex
-            val offset = listState.firstVisibleItemScrollOffset
-            val row = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-            Triple(index, offset, row?.key as? String)
+            val info = listState.layoutInfo
+            // The anchor is the first row whose top is inside the viewport, not
+            // the row that is cut off at the top. A cut row changes height when a
+            // picture inside it finishes decoding, and the pixel offset into it
+            // then means somewhere else; a whole row that starts below the top
+            // edge does not move.
+            val anchor = info.visibleItemsInfo.firstOrNull {
+                it.offset >= info.viewportStartOffset
+            } ?: info.visibleItemsInfo.firstOrNull()
+            val index = anchor?.index ?: 0
+            // Negative offset means "place this row this many pixels below the top
+            // edge", which is the convention scrollToItem uses.
+            val offset = -(anchor?.offset?.minus(info.viewportStartOffset) ?: 0)
+            Triple(index, offset, anchor?.key as? String)
         }.collect { (index, offset, id) ->
             // Recording waits until the restore has found its row, so a provisional
             // landing cannot overwrite the saved post.
@@ -178,6 +200,24 @@ private fun byKeyFound(
     val top = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String
     if (top == savedKey) return true
     return (0 until itemCount).none { itemKeyAt?.invoke(it) == savedKey }
+}
+
+/**
+ * The row to remember: the first one whose top is inside the viewport, with a
+ * negative offset that places it back below the top edge.
+ */
+internal fun currentAnchor(
+    listState: androidx.compose.foundation.lazy.LazyListState,
+): Triple<Int, Int, String?>? {
+    val info = listState.layoutInfo
+    val anchor = info.visibleItemsInfo.firstOrNull { it.offset >= info.viewportStartOffset }
+        ?: info.visibleItemsInfo.firstOrNull()
+        ?: return null
+    return Triple(
+        anchor.index,
+        -(anchor.offset - info.viewportStartOffset),
+        anchor.key as? String,
+    )
 }
 
 object FeedFade {

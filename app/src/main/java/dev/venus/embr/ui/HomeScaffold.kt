@@ -218,12 +218,10 @@ fun HomeScaffold(
                         android.util.Log.i("Embr", "jump back to row $index offset $offset")
                     }
                 } else {
-                    val index = listState.firstVisibleItemIndex
-                    val offset = listState.firstVisibleItemScrollOffset
-                    val id = listState.layoutInfo.visibleItemsInfo
-                        .firstOrNull { it.index == index }?.key as? String
-                    if (id != null) AppCache.navReturn[destination.key] = id
-                    AppCache.navReturnPos[destination.key] = index to offset
+                    currentAnchor(listState)?.let { (index, offset, id) ->
+                        if (id != null) AppCache.navReturn[destination.key] = id
+                        AppCache.navReturnPos[destination.key] = index to offset
+                    }
                     crossFadeTo(listState, 0)
                 }
             } finally {

@@ -1004,3 +1004,14 @@ Findings from a read-only audit, all closed:
   confirmation, which is the only way a sideloaded app may install. A failure falls
   back to `ACTION_INSTALL_PACKAGE` addressed to the installer package by name.
 - The install notification uses the same addressed intent.
+
+### 0.30.3
+
+- The saved anchor is the first row whose top is inside the viewport, not the row
+  cut off at the top edge. A cut row changes height when a picture inside it
+  decodes, so the pixel offset into it meant somewhere else afterwards, which is
+  why only posts with media moved the position.
+- The restore places the row first and applies the offset after the list has
+  measured, because a row above that has not laid out yet clamps an offset asked
+  for in the same call.
+- The tab button records and returns to the same anchor.
