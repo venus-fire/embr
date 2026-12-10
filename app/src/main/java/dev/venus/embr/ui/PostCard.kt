@@ -182,7 +182,7 @@ fun PostCard(
                         )
                         // Her own timeline hides the leading blog name, so the
                         // picture sits with whoever the card is credited to.
-                        if (!showBlog) BlogAvatar(blog = rootAuthor, size = 22.dp)
+                        if (!showBlog) BlogAvatar(blog = rootAuthor, size = 44.dp)
                     }
                     Spacer(Modifier.height(4.dp))
                 }
@@ -330,7 +330,7 @@ fun PostCard(
  * underneath, so a blog whose avatar does not load still shows something.
  */
 @Composable
-internal fun BlogAvatar(blog: String, size: androidx.compose.ui.unit.Dp = 26.dp) {
+internal fun BlogAvatar(blog: String, size: androidx.compose.ui.unit.Dp = 52.dp) {
     Box(
         modifier = Modifier
             .size(size)
