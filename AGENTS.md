@@ -357,3 +357,16 @@ A build counts as good when `assembleDebug` exits 0 and
   map as well as the in-memory feeds.
 - `PostMediaTest` covers the four shapes that cost time here: mp4 video, embed
   video, the same image arriving twice, and a photo set keeping both pictures.
+
+### Highest quality, 90 percent cap, save all (2026-12-09, 0.5.0)
+
+- `MediaRef` carries `downloadUrl`, always the `original_size` URL, separate from
+  the display URL. Downloads use it, so saving never hands back a 1280 variant
+  when Tumblr has the original.
+- Inline images cap at 90 percent of the screen height and show the
+  "Tap to see the whole image" prompt when capped. An image with no reported
+  dimensions sets its own height until Coil reports the real proportions in
+  `onSuccess`, which is what stopped short wide images from sitting in tall empty
+  bands and tall images from being silently cropped.
+- The viewer's Save all button downloads every image at original size plus the
+  mp4 and the audio for that post, and reports how many of them landed.

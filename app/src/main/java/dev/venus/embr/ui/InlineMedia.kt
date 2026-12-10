@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -60,6 +61,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -180,10 +182,12 @@ private fun rememberSaver(): (String, Boolean, Boolean) -> Unit {
 }
 
 /**
- * An image inside a post. It sizes itself from the picture's own dimensions so
- * it is never stretched or cropped, gets cut short with a prompt when it is
- * taller than most of the screen, and opens a full screen viewer on tap that
- * can swipe through every image in the post.
+ * An image inside a post.
+ *
+ * It sizes itself from the picture's own proportions, so nothing is stretched
+ * or left with empty bands, and it never grows past 90 percent of the screen
+ * height: beyond that it is cut and a prompt says the whole picture is a tap
+ * away. Tapping opens the full screen viewer on this image.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -191,37 +195,57 @@ fun InlineImage(
     image: MediaRef,
     images: List<MediaRef>,
     index: Int,
+    post: TumblrPost? = null,
     modifier: Modifier = Modifier,
 ) {
     var showViewer by remember(image.url) { mutableStateOf(false) }
+    var measuredRatio by remember(image.url) { mutableStateOf(0f) }
     val save = rememberSaver()
     val config = LocalConfiguration.current
     val availableWidth = (config.screenWidthDp.dp - 56.dp).coerceAtLeast(140.dp)
-    val maxHeight = config.screenHeightDp.dp * 0.62f
+    val maxHeight = config.screenHeightDp.dp * 0.9f
 
-    val naturalHeight = if (image.width > 0 && image.height > 0) {
-        availableWidth / (image.width.toFloat() / image.height.toFloat())
-    } else {
-        availableWidth * 0.75f
+    val ratio = when {
+        image.width > 0 && image.height > 0 -> image.width.toFloat() / image.height.toFloat()
+        measuredRatio > 0f -> measuredRatio
+        else -> 0f
     }
-    val capped = naturalHeight > maxHeight
-    val height = if (capped) maxHeight else naturalHeight
+    val naturalHeight = if (ratio > 0f) availableWidth / ratio else 0.dp
+    val capped = ratio > 0f && naturalHeight > maxHeight
+    val fixedHeight: Dp? = when {
+        ratio <= 0f -> null
+        capped -> maxHeight
+        else -> naturalHeight
+    }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            .then(if (fixedHeight != null) Modifier.height(fixedHeight) else Modifier)
             .clip(RoundedCornerShape(10.dp))
             .combinedClickable(
                 onClick = { showViewer = true },
-                onLongClick = { save(image.url, false, false) },
+                onLongClick = { save(image.downloadUrl, false, false) },
             ),
     ) {
         AsyncImage(
             model = image.url,
             contentDescription = image.caption.takeIf { it.isNotBlank() },
-            modifier = Modifier.fillMaxSize(),
+            modifier = if (fixedHeight != null) {
+                Modifier.fillMaxSize()
+            } else {
+                // Until its real proportions are known the picture sets its own
+                // height, which is what stops a short, wide image from sitting
+                // inside a tall empty band.
+                Modifier.fillMaxWidth()
+            },
             contentScale = ContentScale.FillWidth,
+            onSuccess = { state ->
+                val size = state.painter.intrinsicSize
+                if (size.width > 0f && size.height > 0f && measuredRatio <= 0f) {
+                    measuredRatio = size.width / size.height
+                }
+            },
         )
 
         if (capped) {
@@ -232,13 +256,13 @@ fun InlineImage(
                     .align(Alignment.BottomCenter)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))
                         )
                     ),
             )
             Text(
                 text = "Tap to see the whole image",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = Color.White,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -261,7 +285,7 @@ fun InlineImage(
     }
 
     if (showViewer) {
-        ImageViewer(images = images, start = index) { showViewer = false }
+        ImageViewer(images = images, start = index, post = post) { showViewer = false }
     }
 }
 
@@ -345,13 +369,21 @@ fun InlineVideo(
  * zoomed, and hold to save.
  */
 @Composable
-fun ImageViewer(images: List<MediaRef>, start: Int, onClose: () -> Unit) {
+fun ImageViewer(
+    images: List<MediaRef>,
+    start: Int,
+    post: TumblrPost? = null,
+    onClose: () -> Unit,
+) {
     if (images.isEmpty()) return
     val pagerState = rememberPagerState(
         initialPage = start.coerceIn(0, images.lastIndex),
         pageCount = { images.size },
     )
     var dragY by remember { mutableStateOf(0f) }
+    var savingAll by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var scale by remember { mutableStateOf(1f) }
     var offsetX by remember { mutableStateOf(0f) }
     var offsetY by remember { mutableStateOf(0f) }
@@ -427,11 +459,53 @@ fun ImageViewer(images: List<MediaRef>, start: Int, onClose: () -> Unit) {
             ) {
                 Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
             }
-            IconButton(
-                onClick = { save(images[pagerState.currentPage].url, false, false) },
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            Row(
+                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.Download, contentDescription = "Save image", tint = Color.White)
+                if (post != null) {
+                    TextButton(
+                        onClick = {
+                            if (savingAll) return@TextButton
+                            savingAll = true
+                            scope.launch {
+                                val targets = buildList {
+                                    images.forEach { add(Triple(it.downloadUrl, false, false)) }
+                                    postVideo(post)?.takeIf { it.isPlayable }?.let {
+                                        add(Triple(it.url, true, false))
+                                    }
+                                    if (post.playableAudioUrl.isNotBlank()) {
+                                        add(Triple(post.playableAudioUrl, false, true))
+                                    }
+                                }
+                                var saved = 0
+                                for ((url, isVideo, isAudio) in targets) {
+                                    runCatching {
+                                        saveToDownloads(context, url, isVideo, isAudio)
+                                    }.onSuccess { saved++ }
+                                }
+                                val message = if (saved == targets.size) {
+                                    "Saved $saved files to Downloads/Embr"
+                                } else {
+                                    "Saved $saved of ${targets.size} files"
+                                }
+                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                savingAll = false
+                            }
+                        },
+                    ) {
+                        Text(
+                            text = if (savingAll) "Saving..." else "Save all",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = { save(images[pagerState.currentPage].downloadUrl, false, false) },
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = "Save image", tint = Color.White)
+                }
             }
             if (images.size > 1) {
                 Text(

@@ -146,7 +146,7 @@ fun PostCard(
                 val images = remember(post.idString, post.id) { postImages(post) }
                 images.forEachIndexed { index, image ->
                     Spacer(Modifier.height(10.dp))
-                    InlineImage(image = image, images = images, index = index)
+                    InlineImage(image = image, images = images, index = index, post = post)
                 }
 
                 val video = remember(post.idString, post.id) { postVideo(post) }

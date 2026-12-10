@@ -191,7 +191,7 @@ fun PostDetailScreen(
                     Spacer(Modifier.height(14.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         images.forEachIndexed { index, image ->
-                            InlineImage(image = image, images = images, index = index)
+                            InlineImage(image = image, images = images, index = index, post = post)
                         }
                     }
                 }

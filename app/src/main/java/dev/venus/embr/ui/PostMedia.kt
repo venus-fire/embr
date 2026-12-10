@@ -8,6 +8,8 @@ data class MediaRef(
     val width: Int = 0,
     val height: Int = 0,
     val caption: String = "",
+    /** The largest version Tumblr offers, which is what a download should get. */
+    val downloadUrl: String = url,
 )
 
 /** A video a post carries, either a playable mp4 or an embedded player. */
@@ -45,6 +47,7 @@ fun postImages(post: TumblrPost): List<MediaRef> {
             width = photo.widthOf(url),
             height = photo.heightOf(url),
             caption = photo.caption,
+            downloadUrl = photo.originalSize?.url?.takeIf { it.isNotBlank() } ?: url,
         )
     }
 
