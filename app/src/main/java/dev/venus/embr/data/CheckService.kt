@@ -47,7 +47,12 @@ class CheckService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startForeground(NOTIFICATION_ID, buildNotification(0))
+        // The ongoing notification names the interval, so it has to start from the
+        // setting rather than a placeholder, or it lies until the first check.
+        startForeground(
+            NOTIFICATION_ID,
+            buildNotification(AppSettings(this).checkIntervalMinutes.coerceAtLeast(1)),
+        )
         if (job == null) job = scope.launch { loop() }
         return START_STICKY
     }
@@ -71,7 +76,21 @@ class CheckService : Service() {
             notifyForeground(
                 buildNotification(minutes, result.getOrDefault(0), messages),
             )
-            delay(minutes * 60_000L)
+            // Sleep in slices so a changed interval takes effect at once instead of
+            // after the old interval has run out, and so the notification's text
+            // cannot sit there naming an interval that is no longer selected.
+            var waited = 0L
+            val slice = 15_000L
+            while (waited < minutes * 60_000L && scope.isActive) {
+                delay(slice)
+                waited += slice
+                val now = AppSettings(applicationContext)
+                if (!now.backgroundChecks || !now.continuousChecks) break
+                if (now.checkIntervalMinutes != minutes) {
+                    notifyForeground(buildNotification(now.checkIntervalMinutes.coerceAtLeast(1)))
+                    break
+                }
+            }
         }
     }
 

@@ -1065,3 +1065,10 @@ Findings from a read-only audit, all closed:
   the new list when it is at the top.
 - A notification route that names a post which cannot be fetched (follows, asks, a
   deleted post) now lands on the Activity tab instead of doing nothing.
+
+### 0.31.4
+
+- The ongoing check notification now starts from the selected interval instead of a
+  placeholder, and the loop sleeps in fifteen second slices, rebuilding the
+  notification and restarting the schedule the moment the interval changes. It used
+  to sit on the old number until the old interval expired.
