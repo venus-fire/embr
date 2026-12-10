@@ -816,3 +816,16 @@ A build counts as good when `assembleDebug` exits 0 and
   of what was saved.
 - `positions` is part of the persisted cache and of the save watcher, so the row
   is on disk about 1.5 seconds after scrolling stops.
+
+### 0.27.1
+
+- Positions never reached the disk. `PersistedCache` had the field and
+  `applyPersisted` read it, but `snapshotCache()` did not fill it in, so the
+  restore had nothing to restore. `PositionCacheTest` covers the round trip and
+  failed before this fix.
+- `TrackPosition`/`RestorePosition` are now one helper, `RememberPosition`.
+  Restoring after rows exist is required because a `LazyListState`'s initial
+  index only applies on the first layout; keeping them separate also let the
+  first `(0, 0)` emission overwrite the saved row before the restore ran.
+- Positions save on their own watcher with a 150 ms debounce, so a kill straight
+  after scrolling keeps the place instead of waiting out the 1.5 s feed debounce.

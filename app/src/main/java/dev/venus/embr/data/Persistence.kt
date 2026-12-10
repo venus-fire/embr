@@ -111,6 +111,7 @@ fun snapshotCache(): PersistedCache = PersistedCache(
     followingTotal = AppCache.followingTotal.value,
     themes = ThemeCache.themes.toMap(),
     myBlogs = AppCache.myBlogs.value,
+    positions = AppCache.positions.mapValues { listOf(it.value.first, it.value.second) },
     liked = InteractionIndex.liked.toMap(),
     rebloggedTo = InteractionIndex.rebloggedTo.toMap(),
 )

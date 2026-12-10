@@ -102,7 +102,7 @@ fun TimelineScreen(
 
     // Remember where the reader is, keyed by the destination so My blog and a
     // blog opened from a card keep separate places.
-    TrackPosition(positionKey, listState)
+    RememberPosition(positionKey, listState, (state as? FeedState.Ready)?.posts?.size ?: 0)
 
     // Switching blogs from the title menu must not leave the reader halfway down
     // a different blog's timeline. This has to remember the blog it last saw:

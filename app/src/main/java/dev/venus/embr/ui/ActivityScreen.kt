@@ -140,7 +140,7 @@ fun ActivityScreen(
         }
     }
 
-    TrackPosition(positionKey, listState)
+    RememberPosition(positionKey, listState, feed.size)
 
     LaunchedEffect(listState, feed.size, nextBefore) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }

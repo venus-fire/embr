@@ -145,6 +145,18 @@ private fun EmbrRoot() {
             }
     }
 
+    // Positions are written back as soon as the reader stops dragging, so a kill
+    // right after scrolling does not lose the place. The 150 ms is only there to
+    // collapse a burst of frames into one write.
+    LaunchedEffect(cacheLoaded) {
+        if (!cacheLoaded) return@LaunchedEffect
+        snapshotFlow { AppCache.positions.hashCode() }
+            .collectLatest {
+                delay(150)
+                cacheStore.save(snapshotCache())
+            }
+    }
+
     when {
         signingIn -> AuthScreen(
             auth = remember { TumblrAuth(apiKey, consumerSecret, callback) },

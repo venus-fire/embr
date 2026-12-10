@@ -77,7 +77,7 @@ fun LikesScreen(
     val cache = remember(api) { BlogColorCache(api) }
     val actions = rememberPostActions(api, session)
     TrackTopLevelScroll(listState)
-    TrackPosition(positionKey, listState)
+    RememberPosition(positionKey, listState, posts.size)
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
     LaunchedEffect(posts) { cache.load(posts.map { it.blogName }.distinct(), session) }

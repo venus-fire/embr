@@ -70,20 +70,45 @@ fun TrackTopLevelScroll(listState: LazyListState) {
     }
 }
 
+
 /**
- * Records where a feed is scrolled to, under its destination key, so the next
- * cold start can put the reader back on the same row. Writes only when the row
- * actually changes, so ordinary scrolling does not churn the cache.
+ * Remembers where a feed is scrolled to and puts the reader back there.
+ *
+ * The initial index on a `LazyListState` only applies on the first layout, so a
+ * feed that starts empty loses it. This waits for rows, scrolls once, and only
+ * then starts recording, which also stops the first `(0, 0)` emission from
+ * overwriting the saved row before the restore runs.
  */
 @androidx.compose.runtime.Composable
-fun TrackPosition(key: String, listState: androidx.compose.foundation.lazy.LazyListState) {
+fun RememberPosition(
+    key: String,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    itemCount: Int,
+) {
+    val saved = androidx.compose.runtime.remember(key, listState) {
+        dev.venus.embr.data.AppCache.positions[key]
+    }
+    val restored = androidx.compose.runtime.remember(key, listState) {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+
+    androidx.compose.runtime.LaunchedEffect(key, itemCount) {
+        if (!restored.value && itemCount > 0) {
+            if (saved != null && saved.first > 0 && saved.first < itemCount) {
+                listState.scrollToItem(saved.first, saved.second)
+            }
+            restored.value = true
+        }
+    }
+
     androidx.compose.runtime.LaunchedEffect(key, listState) {
         androidx.compose.runtime.snapshotFlow {
             listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
-        }.collect { (index, offset) ->
-            val current = dev.venus.embr.data.AppCache.positions[key]
-            val next = index to offset
-            if (current != next) dev.venus.embr.data.AppCache.positions[key] = next
+        }.collect { position ->
+            if (restored.value) {
+                val current = dev.venus.embr.data.AppCache.positions[key]
+                if (current != position) dev.venus.embr.data.AppCache.positions[key] = position
+            }
         }
     }
 }

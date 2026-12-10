@@ -93,7 +93,7 @@ fun DashboardScreen(
     val actions = rememberPostActions(api, session)
     val cardSettings = LocalSettings.current
     TrackTopLevelScroll(listState)
-    TrackPosition(positionKey, listState)
+    RememberPosition(positionKey, listState, posts.size)
 
     var refreshing by remember(session.token) { mutableStateOf(false) }
 

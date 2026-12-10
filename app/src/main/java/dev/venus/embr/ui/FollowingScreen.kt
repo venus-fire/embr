@@ -68,7 +68,7 @@ fun FollowingScreen(
     val openBlog = LocalOpenBlog.current
 
 
-    TrackPosition(positionKey, listState)
+    RememberPosition(positionKey, listState, blogs.size)
 
     LaunchedEffect(session.token, attempt) {
         if (attempt == 0 && AppCache.following.value.isNotEmpty()) {
