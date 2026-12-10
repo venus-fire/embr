@@ -117,6 +117,15 @@ fun HomeScaffold(
     var myBlog by remember(session.token) { mutableStateOf(ownBlog) }
     val detailHost = remember { DetailHost() }
     var barHidden by remember { mutableStateOf(false) }
+
+    // The bar is hidden by feed scrolling. A tab that does not scroll (Messages,
+    // Settings) would inherit that state and never bring it back, so changing
+    // destination always restores it.
+    LaunchedEffect(current) { barHidden = false }
+
+    // Closing a post detail restores the bar as well: the feed underneath may have
+    // been scrolled down when the detail opened, and the bar would stay away.
+    LaunchedEffect(detailHost.isOpen) { if (!detailHost.isOpen) barHidden = false }
     val scrollStates = remember { mutableStateMapOf<String, LazyListState>() }
     val savedOffsets = remember { mutableStateMapOf<String, Pair<Int, Int>>() }
     val scope = rememberCoroutineScope()
