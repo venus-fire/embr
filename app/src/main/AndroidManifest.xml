@@ -13,6 +13,10 @@
          is what stops the system delaying the fifteen minute check. Android still
          shows its own confirmation. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- The continuous check is a foreground service, which Android will not let
+         run longer than a few minutes without an ongoing notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
         android:name=".EmbrApp"
@@ -23,6 +27,11 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Embr">
+
+        <service
+            android:name=".data.CheckService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <activity
             android:name=".MainActivity"

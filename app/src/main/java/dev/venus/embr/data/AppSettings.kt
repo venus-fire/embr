@@ -76,16 +76,27 @@ class AppSettings(context: Context) {
         }
 
     /**
+     * Whether the checks run from a foreground service, which is the only way to
+     * check more often than every fifteen minutes. The cost is an ongoing
+     * notification.
+     */
+    var continuousChecks: Boolean
+        get() = continuousState.value
+        set(value) {
+            continuousState.value = value
+            prefs.edit().putBoolean(KEY_CONTINUOUS, value).apply()
+        }
+
+    /**
      * Minutes between background checks. Android will not run periodic work more
      * often than fifteen, so that is the smallest offer.
      */
     var checkIntervalMinutes: Int
-        get() = prefs.getInt(KEY_INTERVAL, DEFAULT_INTERVAL)
-            .coerceIn(MIN_INTERVAL, MAX_INTERVAL)
+        get() = intervalState.value
         set(value) {
-            prefs.edit()
-                .putInt(KEY_INTERVAL, value.coerceIn(MIN_INTERVAL, MAX_INTERVAL))
-                .apply()
+            val clamped = value.coerceIn(MIN_INTERVAL, MAX_INTERVAL)
+            intervalState.value = clamped
+            prefs.edit().putInt(KEY_INTERVAL, clamped).apply()
         }
 
     /** Unread conversations at the last check, so only new ones notify. */
@@ -117,6 +128,12 @@ class AppSettings(context: Context) {
         }
 
     private val backgroundChecksState = mutableStateOf(prefs.getBoolean(KEY_BACKGROUND, false))
+    // Compose only re-runs a composable when state it read changes, so these two
+    // need to be state, not a prefs read on every get.
+    private val continuousState = mutableStateOf(prefs.getBoolean(KEY_CONTINUOUS, false))
+    private val intervalState = mutableStateOf(
+        prefs.getInt(KEY_INTERVAL, DEFAULT_INTERVAL).coerceIn(MIN_INTERVAL, MAX_INTERVAL),
+    )
     private val doubleTapWindowState = mutableStateOf(
         prefs.getInt(KEY_DOUBLE_TAP, DEFAULT_DOUBLE_TAP_MS)
             .coerceIn(MIN_DOUBLE_TAP_MS, MAX_DOUBLE_TAP_MS),
@@ -199,8 +216,8 @@ class AppSettings(context: Context) {
         const val MAX_DOUBLE_TAP_MS = 900
         const val DEFAULT_DOUBLE_TAP_MS = 300
 
-        /** WorkManager's floor is fifteen minutes; anything shorter is ignored. */
-        const val MIN_INTERVAL = 15
+        /** One minute is the foreground service's floor; WorkManager needs fifteen. */
+        const val MIN_INTERVAL = 1
         const val MAX_INTERVAL = 720
         const val DEFAULT_INTERVAL = 15
 
@@ -208,6 +225,7 @@ class AppSettings(context: Context) {
         private const val KEY_LAST_ACTIVITY = "last_activity_id"
         private const val KEY_UNREAD = "last_unread_messages"
         private const val KEY_INTERVAL = "check_interval_minutes"
+        private const val KEY_CONTINUOUS = "continuous_checks"
         private const val KEY_DOUBLE_TAP = "double_tap_window_ms"
         const val KEY_PER_BLOG = "per_blog_colors"
         const val KEY_MATERIAL_YOU = "material_you"

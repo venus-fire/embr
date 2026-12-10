@@ -31,44 +31,9 @@ class ActivityWorker(
     override suspend fun doWork(): Result {
         val settings = AppSettings(applicationContext)
         if (!settings.backgroundChecks) return Result.success()
-        val session = CredentialStore(applicationContext).load() ?: return Result.success()
-        if (session.blogName.isBlank()) return Result.success()
-
-        val api = TumblrApi(
-            apiKey = BuildConfig.TUMBLR_CONSUMER_KEY,
-            consumerSecret = BuildConfig.TUMBLR_CONSUMER_SECRET,
-        )
-        val page = runCatching {
-            api.activity(blog = session.blogName, session = session, limit = 20)
-        }.getOrNull() ?: return Result.retry()
-
-        val newest = page.items.firstOrNull()?.id.orEmpty()
-        if (newest.isBlank()) return Result.success()
-
-        // Direct messages are checked whether or not the activity feed has
-        // anything new, and a first run only records where things stand.
-        val unread = HeadlessMessenger.unreadCount(applicationContext, session.blogName)
-        android.util.Log.i("Embr", "dm count = " + unread)
-        if (unread != null) {
-            val previous = settings.lastUnreadMessages
-            if (previous >= 0 && unread > previous) {
-                Notify.createChannels(applicationContext)
-                Notify.showMessages(applicationContext, unread)
-            }
-            settings.lastUnreadMessages = unread
-        }
-
-        val seen = settings.lastActivityId
-        if (seen.isBlank()) {
-            settings.lastActivityId = newest
-            return Result.success()
-        }
-        val fresh = page.items.takeWhile { it.id != seen }
-        if (fresh.isNotEmpty()) {
-            Notify.createChannels(applicationContext)
-            Notify.showActivity(applicationContext, fresh, session.blogName)
-        }
-        settings.lastActivityId = newest
+        if (settings.continuousChecks) return Result.success() // the service owns it
+        runCatching { Checker.checkActivity(applicationContext) }
+        runCatching { Checker.checkMessages(applicationContext) }
         return Result.success()
     }
 

@@ -693,3 +693,18 @@ A build counts as good when `assembleDebug` exits 0 and
   `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, falling back to
   `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` when a build refuses. The row
   re-checks on `ON_RESUME` through a `LifecycleEventObserver`.
+
+### 0.25.0
+
+- Fast checks are a foreground service. `data/Checker.kt` holds the activity and
+  message checks so `ActivityWorker` and `data/CheckService.kt` behave the same.
+  The service loops on `AppSettings.checkIntervalMinutes`, refreshes its ongoing
+  notification with the last result, and stops itself when either switch goes off.
+  Messages are checked at most every five minutes because each read builds a
+  WebView.
+- Manifest: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, and
+  `android:foregroundServiceType="dataSync"` on the service.
+- `continuousChecks` and `checkIntervalMinutes` are Compose state. They were plain
+  prefs reads at first, so the switches changed the stored value while the UI kept
+  showing the old one.
+- WorkManager is cancelled while the service runs, so nothing double-checks.

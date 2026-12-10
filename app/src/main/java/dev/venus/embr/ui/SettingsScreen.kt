@@ -236,6 +236,7 @@ fun SettingsScreen(
                     enabled = granted
                     settings.backgroundChecks = granted
                     dev.venus.embr.data.ActivityWorker.sync(context)
+                    dev.venus.embr.data.CheckService.sync(context)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
@@ -269,24 +270,64 @@ fun SettingsScreen(
                                 enabled = wanted
                                 settings.backgroundChecks = wanted
                                 dev.venus.embr.data.ActivityWorker.sync(context)
+                                dev.venus.embr.data.CheckService.sync(context)
                             }
                         },
                     )
                 }
-                // Interval and battery exemption, because the system will delay a
-                // background check otherwise and the wait is otherwise invisible.
+                // Faster than fifteen minutes needs a foreground service, and a
+                // service needs an ongoing notification. That is the trade, so the
+                // switch says it plainly.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Continuous checks",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = "Keeps a permanent notification in the shade so Android " +
+                                "lets the app check as often as once a minute.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.continuousChecks,
+                        onCheckedChange = { wanted ->
+                            settings.continuousChecks = wanted
+                            if (!wanted && settings.checkIntervalMinutes < 15) {
+                                settings.checkIntervalMinutes = 15
+                            }
+                            dev.venus.embr.data.CheckService.sync(context)
+                            dev.venus.embr.data.ActivityWorker.sync(context)
+                        },
+                    )
+                }
                 Text(
                     text = "Check every",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.padding(top = 10.dp),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(15, 30, 60, 120).forEach { minutes ->
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val choices = if (settings.continuousChecks) {
+                        listOf(1, 5, 15, 30, 60)
+                    } else {
+                        listOf(15, 30, 60, 120)
+                    }
+                    choices.forEach { minutes ->
                         FilterChip(
                             selected = settings.checkIntervalMinutes == minutes,
                             onClick = {
                                 settings.checkIntervalMinutes = minutes
+                                dev.venus.embr.data.CheckService.sync(context)
                                 dev.venus.embr.data.ActivityWorker.sync(context)
                             },
                             label = { Text("$minutes min") },
@@ -398,10 +439,10 @@ fun SettingsScreen(
                     )
                 }
                 Text(
-                    text = "Fifteen minutes is Android's floor, and the system decides the " +
-                        "exact moment, so a notification can arrive late under battery saver. " +
-                        "Unread messages are read from the Messages tab's own page, and only " +
-                        "while that tab is signed in.",
+                    text = "Without continuous checks, Android will not run the job more often than "
+                        + "every fifteen minutes. With them, the permanent notification is what "
+                        + "keeps the app awake enough to check more often. Unread messages are "
+                        + "read from the Messages tab's own page, and only while it is signed in.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
