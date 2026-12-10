@@ -19,6 +19,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -291,58 +299,134 @@ fun rememberPostActions(api: TumblrApi, session: Session): PostActions {
  * takes a caption for the reblog; on Tumblr that is what commenting on someone
  * else's post means in practice.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ReblogDialog(actions: PostActions) {
     val target = actions.reblogTarget ?: return
     var comment by remember(target) { mutableStateOf("") }
+    var confirmDiscard by remember(target) { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = { actions.cancelReblog() },
-        title = { Text("Reblog ${target.blogName.ifBlank { "this post" }}") },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    value = comment,
-                    onValueChange = { comment = it },
-                    label = { Text("Add a comment") },
-                    placeholder = { Text("This becomes your caption") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 3,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Tumblr has no comment API, so this becomes the caption of your reblog. " +
-                        "Leave it empty to reblog without one.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val note = actions.note
-                if (note != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = note,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
+    fun requestClose() {
+        if (actions.busy) return
+        if (comment.isNotBlank()) confirmDiscard = true else actions.cancelReblog()
+    }
+
+    // Full screen and undismissable by accident: no outside tap, no back gesture.
+    BackHandler(enabled = true) { requestClose() }
+
+    Dialog(
+        onDismissRequest = { requestClose() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = false,
+            dismissOnBackPress = false,
+        ),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            Scaffold(
+                modifier = Modifier.imePadding(),
+                containerColor = MaterialTheme.colorScheme.background,
+                topBar = {
+                    androidx.compose.material3.TopAppBar(
+                        title = {
+                            Text(
+                                text = if (target.blogName.isBlank()) {
+                                    "Reblog"
+                                } else {
+                                    "Reblog ${target.blogName}"
+                                },
+                            )
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = { requestClose() }) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "Close",
+                                )
+                            }
+                        },
+                        actions = {
+                            if (actions.busy) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.height(20.dp).padding(end = 12.dp),
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            } else {
+                                TextButton(onClick = { actions.sendReblog(target, comment) }) {
+                                    Text(if (comment.isBlank()) "Reblog" else "Reblog with comment")
+                                }
+                            }
+                        },
+                        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background,
+                        ),
                     )
+                },
+            ) { padding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = "Reblogging ${target.blogName.ifBlank { "this post" }}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = comment,
+                        onValueChange = { comment = it },
+                        label = { Text("Add a comment") },
+                        placeholder = { Text("This becomes your caption") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 8,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "Tumblr has no comment API, so this becomes the caption of your " +
+                            "reblog. Leave it empty to reblog without one.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val note = actions.note
+                    if (note != null) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = note,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    Spacer(Modifier.height(24.dp))
                 }
             }
-        },
-        confirmButton = {
-            if (actions.busy) {
-                CircularProgressIndicator(
-                    modifier = Modifier.height(20.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                TextButton(onClick = { actions.sendReblog(target, comment) }) {
-                    Text(if (comment.isBlank()) "Reblog" else "Reblog with comment")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { actions.cancelReblog() }) { Text("Cancel") }
-        },
-    )
+        }
+    }
+
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Discard this reblog?") },
+            text = { Text("The comment has not been sent.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDiscard = false
+                        actions.cancelReblog()
+                    },
+                ) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }) { Text("Keep writing") }
+            },
+        )
+    }
 }
 
 /**

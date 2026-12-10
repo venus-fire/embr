@@ -468,3 +468,16 @@ A build counts as good when `assembleDebug` exits 0 and
 - Do not call `MessengerSession.obtain` from two places at once. `AnimatedContent`
   composes one destination at a time, so only one `MessagesScreen` exists during
   a transition; a second host would race for the same view.
+
+### 0.12.0
+
+- Writing a post and commenting a reblog are full-screen dialogs now:
+  `DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside =
+  false, dismissOnBackPress = false)`, a `Scaffold` with a real top bar, and an
+  explicit X. Both install a `BackHandler` that runs the same close path, so the
+  system back gesture asks to discard instead of dropping half-written work.
+  Discarding only happens when something has actually been typed or picked.
+- The composer is scrollable with `imePadding`, because a full-screen form sits
+  under the keyboard otherwise.
+- Do not turn either back into an `AlertDialog`. An outside tap or a back gesture
+  discards the text, and there is no draft saved anywhere.
