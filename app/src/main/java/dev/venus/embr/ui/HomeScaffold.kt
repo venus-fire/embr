@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
@@ -197,6 +198,7 @@ fun HomeScaffold(
             if (stack.last() !is EmbrDestination.Settings) stack.add(EmbrDestination.Settings)
         },
     ) {
+        Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = current,
@@ -287,7 +289,6 @@ fun HomeScaffold(
 
             if (!detailHost.isOpen) {
                 MiniAudioCard()
-                TransientNotice()
 
                 AnimatedVisibility(
                     visible = !barHidden,
@@ -322,6 +323,14 @@ fun HomeScaffold(
                 }
                 }
             }
+        }
+
+        // Drawn in the app's own window, above everything: the picker and the
+        // confirmation both sit next to the card that owns them.
+        ReblogPickerOverlay()
+        if (dev.venus.embr.data.Notices.message != null) {
+            Box(Modifier.fillMaxSize()) { TransientNotice() }
+        }
         }
     }
 }

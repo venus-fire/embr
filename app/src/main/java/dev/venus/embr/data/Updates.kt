@@ -203,8 +203,16 @@ object Notices {
     var message by mutableStateOf<String?>(null)
         private set
 
-    fun show(text: String) {
+    /** Where the notice should sit, in window pixels. */
+    var anchorX by mutableStateOf(0f)
+        private set
+    var anchorY by mutableStateOf(0f)
+        private set
+
+    fun show(text: String, x: Float = Float.NaN, y: Float = Float.NaN) {
         message = text
+        if (!x.isNaN()) anchorX = x
+        if (!y.isNaN()) anchorY = y
     }
 
     fun clear() {

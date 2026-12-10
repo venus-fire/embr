@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -107,30 +109,46 @@ fun UpdateCard(
     }
 }
 
-/** A short message that sits above the navigation bar and fades on its own. */
+/**
+ * The confirmation that a reblog landed. It appears just under the button that
+ * sent it and fades on its own, so it reads as feedback about that card rather
+ * than a global banner.
+ */
 @Composable
 fun TransientNotice(modifier: Modifier = Modifier) {
     val message = dev.venus.embr.data.Notices.message ?: return
     androidx.compose.runtime.LaunchedEffect(message) {
-        kotlinx.coroutines.delay(2600)
+        kotlinx.coroutines.delay(2400)
         dev.venus.embr.data.Notices.clear()
     }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val screen = androidx.compose.ui.platform.LocalConfiguration.current
+    val widthPx = with(density) { 210.dp.toPx() }
+    val x = (dev.venus.embr.data.Notices.anchorX - widthPx / 2f).coerceAtLeast(8f)
+    // Keep it on screen and clear of the navigation bar.
+    val screenHeightPx = with(density) { screen.screenHeightDp.dp.toPx() }
+    val maxY = screenHeightPx - with(density) { 150.dp.toPx() }
+    val y = dev.venus.embr.data.Notices.anchorY.coerceIn(8f, maxY)
+
     Card(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(12.dp),
+        modifier = modifier
+            .offset {
+                androidx.compose.ui.unit.IntOffset(
+                    x.toInt(),
+                    y.toInt(),
+                )
+            }
+            .width(210.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
         ),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+        Text(
+            text = message,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        )
     }
 }
