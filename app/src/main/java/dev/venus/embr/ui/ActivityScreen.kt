@@ -199,14 +199,29 @@ fun ActivityScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 item {
+                    val newCount = feed.count { it.unread && AppCache.readActivity[it.id] != true }
                     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Activity",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = {
+                                    feed.filter { it.unread }
+                                        .forEach { AppCache.readActivity[it.id] = true }
+                                    dev.venus.embr.data.CacheWriter.saveNow()
+                                },
+                                enabled = newCount > 0,
+                            ) { Text("Clear new") }
+                        }
                         Text(
-                            text = "Activity",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Text(
-                            text = "${feed.count { it.unread }} unread · $blog",
+                            text = if (newCount > 0) "$newCount new · $blog" else blog,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -227,6 +242,12 @@ fun ActivityScreen(
                         ),
                         opening = openingId == item.id,
                         onClick = {
+                            // Opening it is what clears the dot, whether or not the
+                            // post itself can be fetched.
+                            if (item.unread) {
+                                AppCache.readActivity[item.id] = true
+                                dev.venus.embr.data.CacheWriter.saveNow()
+                            }
                             val postId = item.targetPostId.ifBlank { item.postId }
                             val postBlog = item.targetBlog.ifBlank { blog }
                             if (postId.isBlank()) return@ActivityRow
@@ -367,7 +388,7 @@ private fun ActivityRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (item.unread) {
+                if (item.unread && AppCache.readActivity[item.id] != true) {
                     Spacer(Modifier.width(6.dp))
                     Box(Modifier.size(6.dp).background(accent, CircleShape))
                 }

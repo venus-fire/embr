@@ -253,6 +253,7 @@ fun TimelineScreen(
                     BlogHeader(
                         blog = current.blog,
                         total = current.total,
+                        loaded = visiblePosts.size,
                         signedInAs = signedInAs,
                         fallbackName = titleFallback.ifBlank { blog },
                         onOpenLikes = onOpenLikes,
@@ -355,6 +356,7 @@ fun TimelineScreen(
 fun BlogHeader(
     blog: BlogInfo?,
     total: Int,
+    loaded: Int = 0,
     signedInAs: String,
     fallbackName: String = "",
     onOpenLikes: (() -> Unit)? = null,
@@ -457,7 +459,9 @@ fun BlogHeader(
                 append(blog?.name?.takeIf { it.isNotBlank() }?.let { "$it.tumblr.com" }
                     ?: blog?.url?.removePrefix("https://")?.removePrefix("http://")?.removeSuffix("/")
                     ?: "")
-                if (total > 0) append("   ·   $total posts")
+                // What is on the phone, not what the blog holds. The old line read
+                // the blog's own post count, which is not what the feed shows.
+                if (loaded > 0) append("   ·   $loaded posts loaded")
                 if (signedInAs.isNotBlank()) append("   ·   as $signedInAs")
             },
             style = MaterialTheme.typography.labelMedium,

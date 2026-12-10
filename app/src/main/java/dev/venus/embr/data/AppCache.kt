@@ -70,6 +70,12 @@ object AppCache {
     /** Row and pixel offset of the spot the tab button returns to. */
     val navReturnPos = mutableStateMapOf<String, Pair<Int, Int>>()
 
+    /**
+     * Activity the reader has opened or cleared. Tumblr keeps reporting an item as
+     * unread until you read it on the web, so the app keeps its own answer.
+     */
+    val readActivity = mutableStateMapOf<String, Boolean>()
+
     /** Bumped when the background check finds activity the screens should show. */
     val activityRevision = androidx.compose.runtime.mutableStateOf(0)
 
@@ -88,6 +94,7 @@ object AppCache {
         topKeys.clear()
         navReturn.clear()
         activityRevision.value = 0
+        readActivity.clear()
         navReturnPos.clear()
     }
 }

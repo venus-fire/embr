@@ -386,6 +386,16 @@ fun SettingsScreen(
                 )
             }
 
+            Text(
+                text = "Background checks wake the phone to reach Tumblr. A check every " +
+                    "minute costs noticeably more battery than every hour, and continuous " +
+                    "checks keep a service running the whole time. Turn them off if the " +
+                    "battery matters more than the notifications.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+
             SectionTitle("Filtered tags")
             if (settings != null) {
                 var newTag by remember { mutableStateOf("") }

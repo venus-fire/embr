@@ -40,6 +40,7 @@ data class PersistedCache(
     val topKeys: Map<String, String> = emptyMap(),
     val navReturn: Map<String, String> = emptyMap(),
     val navReturnPos: Map<String, List<Int>> = emptyMap(),
+    val readActivity: Map<String, Boolean> = emptyMap(),
     val liked: Map<String, Boolean> = emptyMap(),
     val rebloggedTo: Map<String, String> = emptyMap(),
 )
@@ -154,6 +155,7 @@ fun snapshotCache(): PersistedCache = PersistedCache(
     topKeys = AppCache.topKeys.toMap(),
     navReturn = AppCache.navReturn.toMap(),
     navReturnPos = AppCache.navReturnPos.mapValues { listOf(it.value.first, it.value.second) },
+    readActivity = AppCache.readActivity.toMap(),
     liked = InteractionIndex.liked.toMap(),
     rebloggedTo = InteractionIndex.rebloggedTo.toMap(),
 )

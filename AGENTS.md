@@ -1104,3 +1104,14 @@ Findings from a read-only audit, all closed:
 - The settings scroll keeps its proportional place when the font scale changes:
   every row re-measures, so the pixel offset pointed at different content and the
   page appeared to jump.
+
+### 0.31.8
+
+- Title bars read "N posts loaded". The blog header used to show the blog's own
+  post count, which is not what the feed holds; it now counts what is on the phone.
+- Settings says plainly that frequent background checks cost battery, and that
+  continuous checks keep a service running.
+- `AppCache.readActivity` (persisted) records activity the reader has opened.
+  Tumblr keeps saying an item is unread until it is read on the web, which is why
+  the dots never went away. Opening a row clears its dot, "Clear new" in the
+  Activity header clears them all, and the header counts only what is still new.

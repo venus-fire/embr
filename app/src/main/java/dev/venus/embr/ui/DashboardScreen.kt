@@ -283,7 +283,7 @@ fun DashboardScreen(
                         }
                         Text(
                             text = buildString {
-                                append("${posts.size} posts")
+                                append("${visiblePosts.size} posts loaded")
                                 if (session.userName.isNotBlank()) append("   ·   as ${session.userName}")
                             },
                             style = MaterialTheme.typography.labelMedium,
