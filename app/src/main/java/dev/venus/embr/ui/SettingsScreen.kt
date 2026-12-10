@@ -21,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -269,6 +270,35 @@ fun SettingsScreen(
                                 dev.venus.embr.data.ActivityWorker.sync(context)
                             }
                         },
+                    )
+                }
+                var probeResult by remember { mutableStateOf<String?>(null) }
+                var probing by remember { mutableStateOf(false) }
+                TextButton(
+                    enabled = !probing,
+                    onClick = {
+                        probing = true
+                        scope.launch {
+                            val count = kotlinx.coroutines.withContext(
+                                kotlinx.coroutines.Dispatchers.IO,
+                            ) {
+                                dev.venus.embr.data.HeadlessMessenger.unreadCount(context)
+                            }
+                            probeResult = when {
+                                count != null -> "The messenger reports $count unread."
+                                else -> "No count could be read. If the Messages tab shows " +
+                                    "Tumblr's login form, sign in there once."
+                            }
+                            probing = false
+                        }
+                    },
+                ) { Text(if (probing) "Checking the messenger" else "Check messages now") }
+                val probe = probeResult
+                if (probe != null) {
+                    Text(
+                        text = probe,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
