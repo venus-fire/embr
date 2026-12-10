@@ -12,6 +12,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
@@ -244,7 +248,9 @@ fun HomeScaffold(
         },
     ) {
         Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
+        // The window now runs under the system bars, so the chrome claims the
+        // insets it needs.
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
             AnimatedContent(
                 targetState = current,
                 modifier = Modifier.weight(1f),
@@ -341,7 +347,10 @@ fun HomeScaffold(
                     enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
                     exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
                 ) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    windowInsets = WindowInsets.navigationBars,
+                ) {
                     BottomItem(
                         icon = Icons.Filled.Home,
                         label = "Dashboard",
@@ -364,7 +373,14 @@ fun HomeScaffold(
                         icon = Icons.Filled.Email,
                         label = "Messages",
                         selected = current is EmbrDestination.Messages,
-                        onClick = { onRootPressed(EmbrDestination.Messages) },
+                        onClick = {
+                            // Tapping Messages while a blog page is showing goes
+                            // back to the conversations, not deeper into the web.
+                            if (current is EmbrDestination.Messages) {
+                                dev.venus.embr.data.MessengerSession.returnToMessaging()
+                            }
+                            onRootPressed(EmbrDestination.Messages)
+                        },
                     )
                 }
                 }

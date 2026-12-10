@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import dev.venus.embr.data.AppSettings
 
 val LocalSettings = compositionLocalOf<AppSettings?> { null }
@@ -33,9 +34,18 @@ fun EmbrTheme(settings: AppSettings, content: @Composable () -> Unit) {
         settings.scheme()
     }
 
+    // Type size is a density multiplier, so every text style scales with the
+    // setting without any screen knowing about it.
+    val base = LocalDensity.current
+    val scaled = androidx.compose.ui.unit.Density(
+        density = base.density,
+        fontScale = base.fontScale * settings.fontScale,
+    )
+
     CompositionLocalProvider(
         LocalSettings provides settings,
         LocalPerBlogColors provides settings.perBlogColors,
+        LocalDensity provides scaled,
     ) {
         MaterialTheme(colorScheme = scheme, content = content)
     }

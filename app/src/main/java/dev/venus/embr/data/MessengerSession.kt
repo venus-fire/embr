@@ -27,6 +27,30 @@ object MessengerSession {
     var failed by mutableStateOf(false)
         private set
 
+    /**
+     * The blog whose page the messenger is showing, if it has wandered off the
+     * conversation list onto a blog. Tapping a Tumblr avatar in a message lands
+     * here, and the app can then offer its own view of that blog.
+     */
+    var currentBlog by mutableStateOf<String?>(null)
+        private set
+
+    private fun noteUrl(url: String?) {
+        val path = url?.substringAfter("tumblr.com", "")?.trim('/') ?: return
+        val first = path.substringBefore('/').substringBefore('?')
+        currentBlog = if (first.isBlank() || first in NON_BLOG_PATHS) null else first
+    }
+
+    /** Back to the conversation list, for the Messages tab button. */
+    fun returnToMessaging() {
+        currentBlog = null
+        instance?.let { web ->
+            if (!web.url.orEmpty().contains("/messaging")) {
+                web.loadUrl("https://www.tumblr.com/messaging")
+            }
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     fun obtain(context: Context): WebView {
         instance?.let { existing ->
@@ -55,6 +79,11 @@ object MessengerSession {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     loading = false
+                    noteUrl(url)
+                }
+
+                override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                    noteUrl(url)
                 }
 
                 override fun onReceivedError(
@@ -123,4 +152,28 @@ object MessengerSession {
         loading = true
         instance?.reload()
     }
+
+    private val NON_BLOG_PATHS = setOf(
+        "messaging",
+        "dashboard",
+        "explore",
+        "search",
+        "likes",
+        "following",
+        "inbox",
+        "settings",
+        "account",
+        "login",
+        "register",
+        "new",
+        "tagged",
+        "api",
+        "svc",
+        "about",
+        "help",
+        "policy",
+        "privacy",
+        "post",
+        "blog",
+    )
 }

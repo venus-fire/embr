@@ -3,6 +3,7 @@ package dev.venus.embr
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -50,6 +51,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Draw behind the system bars and let the app place its own content, so
+        // the keyboard shrinks the page instead of pushing the window up.
+        enableEdgeToEdge()
         // A tap on an activity notification opens the thing it was about.
         readRoute(intent)
         Notify.createChannels(this)

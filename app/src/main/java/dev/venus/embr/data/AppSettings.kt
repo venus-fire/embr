@@ -75,6 +75,15 @@ class AppSettings(context: Context) {
             prefs.edit().putString(KEY_LAST_ACTIVITY, value).apply()
         }
 
+    /** Text size multiplier, 1.0 being the system default. */
+    var fontScale: Float
+        get() = fontScaleState.value
+        set(value) {
+            val clamped = value.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE)
+            fontScaleState.value = clamped
+            prefs.edit().putFloat(KEY_FONT_SCALE, clamped).apply()
+        }
+
     /**
      * Whether the checks run from a foreground service, which is the only way to
      * check more often than every fifteen minutes. The cost is an ongoing
@@ -130,6 +139,9 @@ class AppSettings(context: Context) {
     private val backgroundChecksState = mutableStateOf(prefs.getBoolean(KEY_BACKGROUND, false))
     // Compose only re-runs a composable when state it read changes, so these two
     // need to be state, not a prefs read on every get.
+    private val fontScaleState = mutableStateOf(
+        prefs.getFloat(KEY_FONT_SCALE, 1f).coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE),
+    )
     private val continuousState = mutableStateOf(prefs.getBoolean(KEY_CONTINUOUS, false))
     private val intervalState = mutableStateOf(
         prefs.getInt(KEY_INTERVAL, DEFAULT_INTERVAL).coerceIn(MIN_INTERVAL, MAX_INTERVAL),
@@ -217,6 +229,9 @@ class AppSettings(context: Context) {
         const val DEFAULT_DOUBLE_TAP_MS = 300
 
         /** One minute is the foreground service's floor; WorkManager needs fifteen. */
+        const val MIN_FONT_SCALE = 0.8f
+        const val MAX_FONT_SCALE = 1.4f
+
         const val MIN_INTERVAL = 1
         const val MAX_INTERVAL = 720
         const val DEFAULT_INTERVAL = 15
@@ -226,6 +241,7 @@ class AppSettings(context: Context) {
         private const val KEY_UNREAD = "last_unread_messages"
         private const val KEY_INTERVAL = "check_interval_minutes"
         private const val KEY_CONTINUOUS = "continuous_checks"
+        private const val KEY_FONT_SCALE = "font_scale"
         private const val KEY_DOUBLE_TAP = "double_tap_window_ms"
         const val KEY_PER_BLOG = "per_blog_colors"
         const val KEY_MATERIAL_YOU = "material_you"

@@ -47,7 +47,9 @@ fun MessagesScreen(modifier: Modifier = Modifier) {
 
     // The keyboard resizes this screen instead of shifting the whole app, so the
     // WebView's own message field stays visible above it.
-    Column(modifier.fillMaxSize().imePadding()) {
+    // The window already resizes for the keyboard, so no imePadding here: adding
+    // it on top pushed the whole screen up twice.
+    Column(modifier.fillMaxSize()) {
         Text(
             text = "Messages",
             style = MaterialTheme.typography.titleLarge,
@@ -55,8 +57,18 @@ fun MessagesScreen(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 2.dp),
         )
 
+        val openBlog = LocalOpenBlog.current
+        val blog = MessengerSession.currentBlog
+        if (blog != null) {
+            TextButton(onClick = { openBlog(blog) }) {
+                Text("Open $blog in Embr")
+            }
+        }
+
         AndroidView(
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = true),
+            // Only the page shrinks for the keyboard; the header and the bottom
+            // bar stay where they are.
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = true).imePadding(),
             factory = { context ->
                 MessengerSession.obtain(context).also { view = it }
             },

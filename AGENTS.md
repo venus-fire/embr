@@ -725,3 +725,21 @@ A build counts as good when `assembleDebug` exits 0 and
 - Pulling the dashboard to refresh also runs `UpdateState.check`, so a new release
   appears without waiting for the next launch. The check already does nothing
   when the updates switch is off.
+
+### 0.26.0
+
+- Settings > Text size scales every style through `LocalDensity` in `EmbrTheme`
+  (`fontScale` in prefs, 0.8 to 1.4). No screen knows about it.
+- Edge-to-edge: `enableEdgeToEdge()` in `MainActivity`, `statusBars` padding on
+  the shell, `navigationBars` insets on the `NavigationBar`, and `imePadding` on
+  the messenger's `AndroidView` alone. The window no longer resizes for the
+  keyboard, so the page shrinks and the chrome stays put. Without this the whole
+  window was pushed up and the bottom bar rode above the keyboard.
+- `MessengerSession.currentBlog` is parsed from the page url on every history
+  change; the Messages screen offers "Open <blog> in Embr" while it is set, and
+  tapping the Messages tab while on a blog page returns to `/messaging` through
+  `returnToMessaging()`.
+- **Reblog timestamps do not exist.** `trail` entries carry `blog`, `content`,
+  `content_raw`, `is_root_item` and `post` only; there is no time on any
+  generation. Per-note `timestamp` exists in `notes_info`, but that is the notes
+  list, not the chain.

@@ -449,6 +449,30 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(12.dp))
+            SectionTitle("Text size")
+            if (settings != null) {
+                Text(
+                    text = "Scales every piece of text in the app.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        "Small" to 0.85f,
+                        "Default" to 1f,
+                        "Large" to 1.15f,
+                        "Larger" to 1.3f,
+                    ).forEach { (label, scale) ->
+                        FilterChip(
+                            selected = kotlin.math.abs(settings.fontScale - scale) < 0.01f,
+                            onClick = { settings.fontScale = scale },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
             SectionTitle("Accessibility")
             if (settings != null) {
                 // Remembered in settings, so the slider keeps its place while
