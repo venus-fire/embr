@@ -2,9 +2,15 @@
 
 What this is: an open-source Tumblr client for Android, no ads and no trackers,
 with a themable interface. Kotlin 2.1.20, Jetpack Compose, AGP 8.11.1,
-compileSdk 36, minSdk 26. Started 2026-12-09. It signs in with OAuth 1.0a and
-draws a blog timeline; there is no dashboard, no post view and no compose screen
-yet.
+compileSdk 36, minSdk 26. Started 2026-12-09. It signs in with OAuth 1.0a and is
+a complete client: dashboard, any blog, my blog, likes, following, activity,
+search, messages, writing and editing posts, media playback and downloads, a
+theme editor, background checks and a self-updater.
+
+This file has two halves. Everything above the version notes is the operating
+contract and has to match the code. Below that is a dated log of how the app got
+here, kept because each entry explains a decision or a trap that the code alone
+does not.
 
 The application id is `dev.venus.embr`. It was `dev.venus.ember` until the name
 was corrected, so an install of the old package has to be removed rather than
@@ -50,11 +56,15 @@ Space held by the toolchain: `~/.gradle` 1.3 GB, `~/Android/Sdk` 764 MB,
 
 ## Where the state lives
 
-- `app/src/main/java/dev/venus/embr/` holds the Kotlin sources; `MainActivity`
-  is the only screen.
-- `app/src/main/AndroidManifest.xml` declares one real permission, INTERNET, and
-  no analytics, no location, no ad SDKs. Keep it that way; the whole point of
-  the app is that the list stays short.
+- `app/src/main/java/dev/venus/embr/` holds the Kotlin sources: `MainActivity`
+  plus `ui/` for screens and `data/` for the API, cache, notifications and update
+  machinery. `ui/HomeScaffold.kt` owns the tab stack and every `LazyListState`.
+- `app/src/main/AndroidManifest.xml` declares seven permissions, all used by code:
+  INTERNET, REQUEST_INSTALL_PACKAGES, POST_NOTIFICATIONS, FOREGROUND_SERVICE,
+  FOREGROUND_SERVICE_DATA_SYNC, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, plus
+  RECEIVE_BOOT_COMPLETED for the start-at-boot switch. There is no analytics, no
+  location and no ad SDK. Keep the list short; the point of the app is that it
+  stays short.
 - `res/xml/data_extraction_rules.xml` excludes the credential and settings
   shared-prefs from cloud backup and device transfer.
 - Theme colors live in Compose, not in `res/values/themes.xml`; the platform
@@ -163,7 +173,8 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
 - `data/AppCache.kt` holds the dashboard, each blog timeline, and the activity
   feed in memory. It is what stops a tab switch from refetching everything; the
   screens read it first and only hit the network on an empty cache or an explicit
-  retry. There is no expiry and no pull-to-refresh yet.
+  retry. Nothing expires; a pull to refresh refetches on demand and merges the
+  new page onto what is already loaded.
 - Blog and blog-info requests are signed with the user token whenever there is a
   session. Tumblr hides some blogs from anonymous API access entirely:
   `shadowbignaturals` answers 404 with only the consumer key and returns normally
@@ -178,7 +189,9 @@ tumblr.com/oauth/apps, and the secret behind "Show secret key" on that page.
   expose is listed in the API reference, and messaging is not in it. The web
   client's internal endpoints are not reachable with the OAuth token; they need a
   logged-in browser session, and shipping that cookie would hand the app full
-  account control and break the moment she logs out. DMs are not implemented.
+  account control and break the moment she logs out. The Messages tab therefore
+  runs the web messenger in a WebView that shares the sign-in session, and the
+  unread count is read out of that page.
 
 **Blog names are exact.** Tumblr treats `a--b` and `a-b` as different accounts,
 and a single-hyphen typo points the app at a stranger's blog. Read the name from
@@ -1054,6 +1067,11 @@ Findings from a read-only audit, all closed:
   is a row with a chevron, and the sections now run Account, Appearance,
   Notifications, Filtered tags, Text size, Accessibility, Updates, Data, Feed
   order, About.
+
+### 0.31.1, 0.31.2
+
+Test builds. 0.31.1 was side-loaded so the next in-app update would run the new
+installer path, and 0.31.2 was published as its target. Nothing else changed.
 
 ### 0.31.3
 
