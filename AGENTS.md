@@ -1023,3 +1023,11 @@ Findings from a read-only audit, all closed:
 - A tab tap during a jump is ignored, and the busy flag is held for 220 ms after
   the fade. Taps in the middle of a jump captured a half-finished frame and saved
   the wrong anchor, which made repeated taps land somewhere new each time.
+
+### 0.30.5
+
+- `crossFadeTo` also places the row and then applies the offset in a second call.
+  A single `scrollToItem(index, offset)` is clamped by un-measured rows, so every
+  jump landed slightly off and the next capture remembered that error, which is
+  why pressing the button repeatedly drifted.
+- A tab press waits for an in-flight fling to stop before capturing the anchor.

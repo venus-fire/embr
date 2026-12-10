@@ -208,6 +208,12 @@ fun HomeScaffold(
         scope.launch {
             FeedScroll.navigating = true
             try {
+                // A fling still in progress would be captured mid-motion.
+                var waited = 0
+                while (listState.isScrollInProgress && waited < 600) {
+                    kotlinx.coroutines.delay(50)
+                    waited += 50
+                }
                 if (atTop) {
                     // Come back to the row and the exact offset into it, found by
                     // post id so a refresh or an update cannot shift the target.

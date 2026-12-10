@@ -244,7 +244,15 @@ internal suspend fun crossFadeTo(
         animationSpec = androidx.compose.animation.core.tween(170),
     ) { value, _ -> FeedFade.alpha = value }
     FeedFade.alpha = 0f
-    listState.scrollToItem(index.coerceAtLeast(0), offset)
+    val target = index.coerceAtLeast(0)
+    listState.scrollToItem(target)
+    if (offset != 0) {
+        // Row first, then the offset, for the same reason the restore does it in
+        // two steps: an offset asked for in the same call as the row is clamped by
+        // rows that have not been measured yet, and the jump lands a little off.
+        kotlinx.coroutines.delay(48)
+        listState.scrollToItem(target, offset)
+    }
     kotlinx.coroutines.delay(16)
     androidx.compose.animation.core.animate(
         0f,
