@@ -78,7 +78,6 @@ fun DashboardScreen(
     TrackTopLevelScroll(listState)
 
     var refreshing by remember(session.token) { mutableStateOf(false) }
-    LaunchedEffect(loading) { if (!loading) refreshing = false }
 
     LaunchedEffect(posts) {
         cache.load(posts.map { it.blogName }.distinct(), session)
@@ -89,6 +88,7 @@ fun DashboardScreen(
         if (attempt == 0 && AppCache.dashboard.value.isNotEmpty()) {
             posts = AppCache.dashboard.value
             loading = false
+            refreshing = false
             return@LaunchedEffect
         }
         // A refresh keeps the current cards on screen; only a first load, with
@@ -105,6 +105,9 @@ fun DashboardScreen(
             error = failure.message ?: failure::class.simpleName ?: "request failed"
         }
         loading = false
+        // Cleared here, not by watching a flag: with cards on screen the feed
+        // never goes back to a loading state, and the spinner hung forever.
+        refreshing = false
     }
 
     fun loadMore() {

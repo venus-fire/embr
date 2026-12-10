@@ -2,6 +2,10 @@ package dev.venus.embr.ui
 
 import android.util.Log
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -29,6 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -69,8 +74,12 @@ import kotlinx.coroutines.launch
 data class ReblogPicker(
     val post: TumblrPost,
     val blogs: List<String>,
-    val anchorX: Float,
-    val anchorY: Float,
+    /** Left edge and top edge of the card, in window pixels. */
+    val leftPx: Float,
+    val topPx: Float,
+    val widthPx: Float,
+    val rowHeightPx: Float,
+    val headerPx: Float,
 )
 
 private fun keyOf(post: TumblrPost): String =
@@ -122,16 +131,62 @@ class PostActions internal constructor(
     }
 
     /**
-     * The hold-down variant: a small list of the account's blogs, chosen by
-     * sliding onto one and releasing. Passing the finger over a row selects it,
-     * and lifting sends the reblog to that blog.
+     * The hold-down variant. The geometry is worked out by the button in window
+     * pixels and kept here, so the finger's position and the drawn rows agree
+     * on which blog is under it.
      */
-    fun beginReblogPicker(post: TumblrPost, anchorX: Float, anchorY: Float) {
-        val blogs = AppCache.myBlogs.value.map { it.name }
-            .ifEmpty { listOf(session.blogName) }
-            .filter { it.isNotBlank() }
+    fun pickerBlogs(): List<String> = AppCache.myBlogs.value.map { it.name }
+        .ifEmpty { listOf(session.blogName) }
+        .filter { it.isNotBlank() }
+
+    fun beginReblogPicker(
+        post: TumblrPost,
+        leftPx: Float,
+        topPx: Float,
+        widthPx: Float,
+        rowHeightPx: Float,
+        headerPx: Float,
+    ) {
+        val blogs = pickerBlogs()
         if (blogs.isEmpty()) return
-        picker = ReblogPicker(post = post, blogs = blogs, anchorX = anchorX, anchorY = anchorY)
+        picker = ReblogPicker(
+            post = post,
+            blogs = blogs,
+            leftPx = leftPx,
+            topPx = topPx,
+            widthPx = widthPx,
+            rowHeightPx = rowHeightPx,
+            headerPx = headerPx,
+        )
+        pickerIndex = 0
+    }
+
+    var pickerIndex by mutableStateOf(0)
+        private set
+
+    /** Which row sits under [yPx], the finger's window position. */
+    fun dragPickerTo(yPx: Float) {
+        val picker = picker ?: return
+        val index = ((yPx - picker.topPx - picker.headerPx) / picker.rowHeightPx).toInt()
+        pickerIndex = index.coerceIn(0, picker.blogs.lastIndex)
+    }
+
+    fun pointerInsidePicker(yPx: Float): Boolean {
+        val picker = picker ?: return false
+        val bottom = picker.topPx + picker.headerPx + picker.rowHeightPx * picker.blogs.size
+        return yPx in picker.topPx..bottom
+    }
+
+    /** Lifting the finger: send to the highlighted blog. */
+    fun commitPicker(yPx: Float) {
+        val picker = picker ?: return
+        if (!pointerInsidePicker(yPx)) {
+            cancelPicker()
+            return
+        }
+        val blog = picker.blogs[pickerIndex]
+        this.picker = null
+        sendReblog(post = picker.post, comment = "", blog = blog)
     }
 
     fun cancelPicker() {
@@ -248,10 +303,10 @@ private fun ReblogDialog(actions: PostActions) {
 }
 
 /**
- * The reblog button. A tap opens the comment dialog; a hold opens the blog
- * picker, which is chosen by sliding and released on the blog you want.
+ * The reblog button. A tap opens the comment dialog. Holding it opens a small
+ * list of your blogs, and the same gesture keeps ownership of the finger, so
+ * sliding onto a row and lifting sends the reblog there.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ReblogButton(
     actions: PostActions,
@@ -259,21 +314,60 @@ fun ReblogButton(
     tint: Color,
     iconSize: Dp = 20.dp,
 ) {
-    var anchorX by remember { mutableStateOf(0f) }
-    var anchorY by remember { mutableStateOf(0f) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var sizePx by remember { mutableStateOf(IntSize.Zero) }
+    var lastPointerY by remember { mutableStateOf(0f) }
+    val density = LocalDensity.current
+    val config = LocalConfiguration.current
 
     Box(
         modifier = Modifier
             .size(48.dp)
             .onGloballyPositioned { coords ->
-                val origin = coords.localToWindow(Offset.Zero)
-                anchorX = origin.x + coords.size.width / 2f
-                anchorY = origin.y
+                origin = coords.localToWindow(Offset.Zero)
+                sizePx = coords.size
             }
-            .combinedClickable(
-                onClick = { actions.beginReblog(post) },
-                onLongClick = { actions.beginReblogPicker(post, anchorX, anchorY) },
-            ),
+            .clickable { actions.beginReblog(post) }
+            .pointerInput(post) {
+                val rowPx = with(density) { 44.dp.toPx() }
+                val headerPx = with(density) { 30.dp.toPx() }
+                val cardWidthPx = with(density) { 176.dp.toPx() }
+                val marginPx = with(density) { 8.dp.toPx() }
+                val screenWidthPx = with(density) { config.screenWidthDp.dp.toPx() }
+
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { local ->
+                        val blogs = actions.pickerBlogs()
+                        if (blogs.isEmpty()) return@detectDragGesturesAfterLongPress
+                        val cardHeightPx = headerPx + rowPx * blogs.size + marginPx
+                        val anchorY = origin.y
+                        val top = if (anchorY - cardHeightPx > 0f) {
+                            anchorY - cardHeightPx
+                        } else {
+                            anchorY + sizePx.height + marginPx
+                        }
+                        val left = (origin.x + sizePx.width / 2f - cardWidthPx / 2f)
+                            .coerceIn(marginPx, screenWidthPx - cardWidthPx - marginPx)
+                        actions.beginReblogPicker(
+                            post = post,
+                            leftPx = left,
+                            topPx = top,
+                            widthPx = cardWidthPx,
+                            rowHeightPx = rowPx,
+                            headerPx = headerPx,
+                        )
+                        lastPointerY = origin.y + local.y
+                        actions.dragPickerTo(lastPointerY)
+                    },
+                    onDrag = { change, _ ->
+                        lastPointerY = origin.y + change.position.y
+                        actions.dragPickerTo(lastPointerY)
+                        change.consume()
+                    },
+                    onDragEnd = { actions.commitPicker(lastPointerY) },
+                    onDragCancel = { actions.cancelPicker() },
+                )
+            },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -286,72 +380,36 @@ fun ReblogButton(
 }
 
 /**
- * The blog picker itself. It is drawn in a full-screen dialog so the drag can
- * leave the card, and the row under the finger stays highlighted until release.
+ * The blog picker. It draws where the button said it should be, highlights the
+ * row under the finger, and also accepts a direct tap, since a hold that never
+ * moves can still be finished with a tap on the row.
  */
 @Composable
 private fun ReblogPickerOverlay(actions: PostActions) {
     val picker = actions.picker ?: return
-    val rowHeight = 44.dp
-    val cardWidth = 176.dp
-    val margin = 8.dp
-    var selected by remember(picker) { mutableStateOf(0) }
+    val rowHeight = with(LocalDensity.current) { picker.rowHeightPx.toDp() }
+    val cardWidth = with(LocalDensity.current) { picker.widthPx.toDp() }
 
     Dialog(
         onDismissRequest = { actions.cancelPicker() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.45f)),
-        ) {
-            val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
-            val marginPx = with(LocalDensity.current) { margin.toPx() }
-            val widthPx = with(LocalDensity.current) { cardWidth.toPx() }
-            val maxWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
-            val cardHeightPx = rowPx * picker.blogs.size
-
-            val x = (picker.anchorX - widthPx / 2f).coerceIn(marginPx, maxWidthPx - widthPx - marginPx)
-            // Above the finger when there is room, below it otherwise.
-            val y = if (picker.anchorY - cardHeightPx - marginPx > 0f) {
-                picker.anchorY - cardHeightPx - marginPx
-            } else {
-                picker.anchorY + marginPx
-            }
-
+        Box(Modifier.fillMaxSize()) {
+            // The scrim only closes the picker; the gesture that opened it is
+            // still owned by the button.
             Box(
                 Modifier
                     .fillMaxSize()
-                    .pointerInput(picker) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull() ?: continue
-                                val position = change.position
-                                val insideX = position.x in x..(x + widthPx)
-                                val insideY = position.y in y..(y + cardHeightPx)
-                                if (insideX && insideY) {
-                                    val index = ((position.y - y) / rowPx).toInt()
-                                        .coerceIn(0, picker.blogs.lastIndex)
-                                    selected = index
-                                }
-                                if (change.changedToUp()) {
-                                    if (insideX && insideY) {
-                                        actions.sendPick(picker.post, picker.blogs[selected])
-                                    } else {
-                                        actions.cancelPicker()
-                                    }
-                                }
-                                event.changes.forEach { it.consume() }
-                            }
-                        }
-                    },
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { actions.cancelPicker() },
             )
 
             Card(
                 modifier = Modifier
-                    .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                    .offset { IntOffset(picker.leftPx.roundToInt(), picker.topPx.roundToInt()) }
                     .width(cardWidth),
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(
@@ -371,19 +429,20 @@ private fun ReblogPickerOverlay(actions: PostActions) {
                                 .fillMaxWidth()
                                 .height(rowHeight)
                                 .background(
-                                    if (index == selected) {
+                                    if (index == actions.pickerIndex) {
                                         MaterialTheme.colorScheme.surfaceVariant
                                     } else {
                                         Color.Transparent
                                     }
                                 )
+                                .clickable { actions.sendPick(picker.post, blog) }
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = blog,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = if (index == selected) {
+                                color = if (index == actions.pickerIndex) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurface

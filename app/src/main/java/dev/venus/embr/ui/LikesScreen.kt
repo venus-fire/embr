@@ -78,7 +78,6 @@ fun LikesScreen(
     TrackTopLevelScroll(listState)
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
-    LaunchedEffect(loading) { if (!loading) refreshing = false }
     LaunchedEffect(posts) { cache.load(posts.map { it.blogName }.distinct(), session) }
 
     LaunchedEffect(session.token, attempt) {
@@ -103,6 +102,7 @@ fun LikesScreen(
             error = failure.message ?: "could not load likes"
         }
         loading = false
+        refreshing = false
     }
 
     fun loadMore() {

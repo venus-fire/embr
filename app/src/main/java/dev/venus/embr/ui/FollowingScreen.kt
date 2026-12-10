@@ -66,7 +66,6 @@ fun FollowingScreen(
     val scope = rememberCoroutineScope()
     val openBlog = LocalOpenBlog.current
 
-    LaunchedEffect(loading) { if (!loading) refreshing = false }
 
     LaunchedEffect(session.token, attempt) {
         if (attempt == 0 && AppCache.following.value.isNotEmpty()) {
@@ -89,6 +88,7 @@ fun FollowingScreen(
             error = failure.message ?: "could not load the list"
         }
         loading = false
+        refreshing = false
     }
 
     fun loadMore() {

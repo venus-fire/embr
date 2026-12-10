@@ -93,7 +93,6 @@ fun TimelineScreen(
     var exhausted by remember(blog) { mutableStateOf(false) }
 
     var refreshing by remember(blog) { mutableStateOf(false) }
-    LaunchedEffect(state) { if (state !is FeedState.Loading) refreshing = false }
 
     LaunchedEffect(blog) { cache.load(listOf(blog), session) }
 
@@ -105,6 +104,7 @@ fun TimelineScreen(
         val cached = AppCache.timeline(blog)
         if (attempt == 0 && cached.isNotEmpty()) {
             state = FeedState.Ready(null, cached, cached.size)
+            refreshing = false
             return@LaunchedEffect
         }
         // Keep the current feed on screen during a refresh, so the whole view
@@ -118,6 +118,7 @@ fun TimelineScreen(
         } catch (error: Exception) {
             FeedState.Failed(error.message ?: error::class.simpleName ?: "request failed")
         }
+        refreshing = false
     }
 
     fun loadMore() {

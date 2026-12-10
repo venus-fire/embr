@@ -98,7 +98,6 @@ fun ActivityScreen(
     val actions = rememberPostActions(api, session)
 
     var refreshing by remember(blog) { mutableStateOf(false) }
-    LaunchedEffect(loading) { if (!loading) refreshing = false }
 
     LaunchedEffect(blog, attempt) {
         if (blog.isBlank()) {
@@ -122,6 +121,7 @@ fun ActivityScreen(
             error = failure.message ?: "could not load activity"
         }
         loading = false
+        refreshing = false
     }
 
     fun loadMoreFeed() {

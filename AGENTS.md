@@ -405,3 +405,15 @@ A build counts as good when `assembleDebug` exits 0 and
   every failed subresource, so a blocked font or tracker warned over a messenger
   that had loaded. Only `isForMainFrame` failures count now, and a new page load
   clears the previous failure.
+
+### Refresh spinner and the hold gesture (0.7.0)
+
+- `refreshing` is cleared at the end of the fetch in every feed. Watching
+  `loading` worked only while a refresh blanked the screen; once a refresh kept
+  the cards visible, `loading` never changed and the spinner never stopped.
+- The reblog picker's gesture is owned by the button, not the popup. A Dialog
+  created mid-gesture never receives that gesture's release, which is why sliding
+  never selected anything. `detectDragGesturesAfterLongPress` on the button
+  reports the down, the drags and the lift, in window coordinates, and the card
+  is positioned from the same numbers, so the row under the finger and the row
+  drawn under the finger agree. Rows are also tappable.
