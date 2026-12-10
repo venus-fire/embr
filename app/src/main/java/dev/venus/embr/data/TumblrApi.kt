@@ -345,6 +345,44 @@ class TumblrApi(
         }
     }
 
+    /** Tumblr wants the blog's url on this endpoint, not the bare name. */
+    private fun buildBlogUrl(blog: String): String =
+        if (blog.contains("tumblr.com")) "https://" + blog.removePrefix("https://")
+        else "https://" + blog.removeSuffix(".tumblr.com") + ".tumblr.com"
+
+    /** Follows a blog by name. The endpoint takes the full tumblr.com url. */
+    suspend fun follow(session: Session, blog: String) =
+        userAction(session, "follow", blog)
+
+    suspend fun unfollow(session: Session, blog: String) =
+        userAction(session, "unfollow", blog)
+
+    private suspend fun userAction(session: Session, action: String, blog: String) =
+        withContext(Dispatchers.IO) {
+            val base = "https://api.tumblr.com/v2/user/$action"
+            val params = linkedMapOf("url" to buildBlogUrl(blog))
+            val form = okhttp3.FormBody.Builder()
+                .apply { params.forEach { (key, value) -> add(key, value) } }
+                .build()
+            val signer = OAuth1(apiKey, consumerSecret, session.token, session.tokenSecret)
+            val request = Request.Builder()
+                .url(base.toHttpUrl())
+                .post(form)
+                .header(
+                    "Authorization",
+                    signer.authorizationHeader("POST", base, bodyParams = params),
+                )
+                .header("User-Agent", USER_AGENT)
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    android.util.Log.w("Embr", "$action ${response.code}: $body")
+                    throw IOException("$action answered ${response.code}: ${body.take(200)}")
+                }
+            }
+        }
+
     /** Deletes a post from the account's own blog. */
     suspend fun deletePost(session: Session, blog: String, postId: String) =
         withContext(Dispatchers.IO) {

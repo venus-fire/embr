@@ -206,6 +206,8 @@ fun TimelineScreen(
                         onOpenFollowing = onOpenFollowing,
                         blogChoices = blogChoices,
                         onChooseBlog = onChooseBlog,
+                        followApi = api,
+                        followSession = session,
                         onNewPost = if (allowPosting) {
                             { showNewPost = true }
                         } else {
@@ -307,6 +309,8 @@ fun BlogHeader(
     blogChoices: List<String> = emptyList(),
     onChooseBlog: ((String) -> Unit)? = null,
     onNewPost: (() -> Unit)? = null,
+    followApi: TumblrApi? = null,
+    followSession: Session? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp)) {
@@ -352,6 +356,16 @@ fun BlogHeader(
                             },
                         )
                     }
+                }
+            }
+            val followBlog = blog?.name?.ifBlank { null } ?: fallbackName
+            if (followApi != null && followSession != null && followBlog.isNotBlank()) {
+                Box(Modifier.padding(start = 10.dp)) {
+                    FollowButton(
+                        api = followApi,
+                        session = followSession,
+                        blog = followBlog,
+                    )
                 }
             }
             Spacer(Modifier.weight(1f))

@@ -391,9 +391,16 @@ fun PostDetailScreen(
                             text = post.blogName,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             modifier = Modifier.clickable { openBlog(post.blogName) },
                         )
                     }
+                    FollowButton(
+                        api = api,
+                        session = session,
+                        blog = post.blogName,
+                    )
                     if (actions != null) {
                         IconButton(onClick = { actions.toggleLike(post) }) {
                             Icon(

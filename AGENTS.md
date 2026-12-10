@@ -634,3 +634,12 @@ A build counts as good when `assembleDebug` exits 0 and
   the WebView's cookies, and 401 again with `Authorization: Bearer` from
   `sessionStorage.krakenSession` (52 chars). The web client authenticates with
   something not reachable from a background worker, so no DM notification ships.
+
+### 0.21.1
+
+- `FollowButton` (`ui/FollowButton.kt`) reads and writes `AppCache.following`,
+  which is fetched once per session from `/v2/user/following`. `TumblrApi.follow`
+  and `.unfollow` post to `/v2/user/follow` and `/v2/user/unfollow` with a `url`
+  field built by `buildBlogUrl`, which appends `.tumblr.com`. The button hides
+  itself on her own blog.
+- It appears in the post detail bar and in the blog profile header.
