@@ -12,6 +12,10 @@ contract and has to match the code. Below that is a dated log of how the app got
 here, kept because each entry explains a decision or a trap that the code alone
 does not.
 
+The release and documentation loop lives in the `embr-maintenance` skill: build,
+test, bump, publish through the GitHub API, then bring this file and `README.md`
+up to the code in the same change. Read it before cutting a release.
+
 The application id is `dev.venus.embr`. It was `dev.venus.ember` until the name
 was corrected, so an install of the old package has to be removed rather than
 upgraded, and its saved token does not carry across.
