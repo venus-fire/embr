@@ -491,3 +491,12 @@ A build counts as good when `assembleDebug` exits 0 and
   never in the model, and `textBlocks` did not fall back to `description`, so a
   link post rendered as a title with nothing under it. The address is now an
   underlined, tappable line under the text, in the card and in the detail view.
+
+### 0.13.1
+
+- Settings > Updates grows an Install button once a check finds a newer release,
+  labelled with the version, plus the failure line if the download fails. Before
+  this the check could only tell you a version existed and you had to go back to
+  the dashboard card to do anything about it. `UpdateState.release` is null when
+  the version is current or skipped, so the button only appears when there is
+  something to install.

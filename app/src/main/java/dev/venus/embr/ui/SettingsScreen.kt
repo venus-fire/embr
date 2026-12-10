@@ -18,6 +18,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -147,6 +148,35 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                // A check that found something offers the install right here,
+                // instead of sending you back to the dashboard to find the card.
+                val available = UpdateState.release
+                if (available != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        enabled = !UpdateState.installing,
+                        onClick = {
+                            scope.launch { UpdateState.downloadAndInstall(context) }
+                        },
+                    ) {
+                        Text(
+                            if (UpdateState.installing) {
+                                "Downloading"
+                            } else {
+                                "Install ${available.version}"
+                            },
+                        )
+                    }
+                    val failure = UpdateState.message
+                    if (failure != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = failure,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
 
