@@ -129,7 +129,7 @@ object HeadlessMessenger {
           fetch('/svc/conversations?participant=' + encodeURIComponent(participant),
                 {credentials: 'include', headers: {'X-Requested-With': 'XMLHttpRequest'}})
             .then(function(r){ return r.text().then(function(t){
-               window.__embrReply = JSON.stringify({status: r.status, body: t.slice(0, 20000)});
+               window.__embrReply = JSON.stringify({status: r.status, body: t.slice(0, 200000)});
             }); })
             .catch(function(e){ window.__embrReply = JSON.stringify({status: -1, body: String(e)}); });
         })()
@@ -151,10 +151,21 @@ object HeadlessMessenger {
         val payload = runCatching {
             kotlinx.serialization.json.Json.parseToJsonElement(body)
         }.getOrNull() ?: return null
+        // The payload is {"meta":..., "response":{"conversations":[...]}}.
+        fun arrayFrom(element: kotlinx.serialization.json.JsonElement?): kotlinx.serialization.json.JsonArray? =
+            when (element) {
+                is kotlinx.serialization.json.JsonArray -> element
+                is kotlinx.serialization.json.JsonObject -> {
+                    val list = element["conversations"] ?: element["data"]
+                    list as? kotlinx.serialization.json.JsonArray
+                }
+                else -> null
+            }
+
         val array = when (payload) {
-            is kotlinx.serialization.json.JsonArray -> payload
             is kotlinx.serialization.json.JsonObject ->
-                payload["response"] as? kotlinx.serialization.json.JsonArray
+                arrayFrom(payload["response"]) ?: arrayFrom(payload)
+            is kotlinx.serialization.json.JsonArray -> payload
             else -> null
         } ?: return 0
         var total = 0
