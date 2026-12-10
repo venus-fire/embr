@@ -106,10 +106,22 @@ object UpdateState {
         installing = true
         progress = 0f
         message = null
-        runCatching { Updates.download(context, found.apkUrl) { done, total ->
+        runCatching { Updates.download(
+            context,
+            found.apkUrl,
+            found.assets.firstOrNull { it.name.endsWith(".apk") }?.size ?: 0,
+        ) { done, total ->
             progress = if (total > 0) (done.toFloat() / total.toFloat()) else -1f
         } }
             .onSuccess { file ->
+                // The notification path hands the file to the installer itself, so
+                // the signature is checked here, once, for both paths.
+                if (!Updates.signedLikeInstalled(context, file)) {
+                    message = "That download is not signed by the key this copy of Embr " +
+                        "was installed with, so it was not installed."
+                    file.delete()
+                    return@onSuccess
+                }
                 val launched = Updates.install(context, file)
                 if (launched) {
                     message = "Preparing the install"
@@ -205,11 +217,21 @@ object Updates {
             .split('.')
             .map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
 
+    /** Largest APK this app will accept from a release, in bytes. */
+    private const val MAX_APK = 120L * 1024 * 1024
+
     suspend fun download(
         context: Context,
         url: String,
+        expectedSize: Long = 0,
         onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
     ): File = withContext(Dispatchers.IO) {
+        // The release URL is data from a server. Refusing anything that is not
+        // https, and anything that is not roughly the size the release claims,
+        // keeps a tampered release from pointing the app at an arbitrary host.
+        require(url.startsWith("https://", ignoreCase = true)) {
+            "the release points at a download that is not https"
+        }
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         val target = File(dir, "embr-update.apk")
         if (target.exists()) target.delete()
@@ -218,6 +240,11 @@ object Updates {
             if (!response.isSuccessful) throw IOException("download answered ${response.code}")
             val body = response.body ?: throw IOException("empty download")
             val total = body.contentLength()
+            val ceiling = when {
+                expectedSize > 0 && expectedSize < MAX_APK -> expectedSize + 1
+                else -> MAX_APK
+            }
+            if (total > ceiling) throw IOException("download is larger than the release says")
             var written = 0L
             target.outputStream().use { out ->
                 val buffer = ByteArray(64 * 1024)
@@ -227,6 +254,7 @@ object Updates {
                     if (read <= 0) break
                     out.write(buffer, 0, read)
                     written += read
+                    if (written > ceiling) throw IOException("download is larger than the release says")
                     onProgress(written, total)
                 }
                 out.flush()
@@ -236,18 +264,43 @@ object Updates {
     }
 
     /**
+     * True when the APK is signed by the key that signed the installed app, so an
+     * update cannot arrive from somewhere else and be installed silently.
+     */
+    internal fun signedLikeInstalled(context: Context, file: java.io.File): Boolean = runCatching {
+        val pm = context.packageManager
+        // GET_SIGNING_CERTIFICATES exists from API 28; before that the older flag
+        // is the only way to read a signer, and returning false there would refuse
+        // every update on Android 8 and 9.
+        val flags = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            android.content.pm.PackageManager.GET_SIGNATURES
+        }
+        val archive = pm.getPackageArchiveInfo(file.absolutePath, flags)
+            ?: return@runCatching false
+        if (archive.packageName != context.packageName) return@runCatching false
+        @Suppress("DEPRECATION")
+        fun certs(info: android.content.pm.PackageInfo): List<List<Byte>> =
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                info.signingInfo?.apkContentsSigners?.map { it.toByteArray().toList() }.orEmpty()
+            } else {
+                info.signatures?.map { it.toByteArray().toList() }.orEmpty()
+            }
+        val incoming = certs(archive)
+        val installedInfo = pm.getPackageInfo(context.packageName, flags)
+        val current = certs(installedInfo)
+        incoming.isNotEmpty() && incoming == current
+    }.getOrDefault(false)
+
+    /**
      * Hands the APK to the system installer.
      *
      * A plain ACTION_VIEW lands on an "Open with" chooser on a phone with more
      * than one APK handler, so the intent is addressed to the installer package
      * directly. The system still shows its own confirm screen, which is the only
      * way a sideloaded app can install anything.
-     */
-    /**
-     * Hands the APK to the system installer. Returns false when Android refuses
-     * to start an activity from the background, which is the normal case if the
-     * download finished while another app was in front. The caller then falls
-     * back to a notification instead of pretending it worked.
      */
     fun install(context: Context, file: File): Boolean {
         // Android will refuse the installer without this, and the refusal shows up
@@ -267,6 +320,13 @@ object Updates {
             }
             return false
         }
+        // The APK must be signed by the same key as the copy already installed.
+        // Android refuses the upgrade anyway, but it says only "app not installed";
+        // this refuses it here, with a reason, before the installer opens.
+        if (!signedLikeInstalled(context, file)) {
+            android.util.Log.w("Embr", "update refused: signer does not match the installed app")
+            return false
+        }
         val uri: Uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.files",
@@ -283,7 +343,11 @@ object Updates {
         val handlers = context.packageManager.queryIntentActivities(intent, 0)
         val installer = handlers.firstOrNull {
             it.activityInfo.packageName.contains("packageinstaller", ignoreCase = true)
-        } ?: handlers.firstOrNull()
+        }
+        if (installer == null) {
+            android.util.Log.w("Embr", "update refused: no system installer resolved")
+            return false
+        }
         if (installer != null) {
             // An explicit grant is what actually carries the read permission across
             // processes; the flag alone is ignored by some installers.
@@ -298,7 +362,7 @@ object Updates {
         }
         return runCatching {
             context.startActivity(intent)
-            android.util.Log.i("Embr", "installer opened with ${installer?.activityInfo?.packageName}")
+            android.util.Log.i("Embr", "installer opened with ${installer.activityInfo.packageName}")
             true
         }.getOrElse { failure ->
             android.util.Log.w("Embr", "installer refused: ${failure.message}")

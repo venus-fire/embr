@@ -18,6 +18,13 @@ import java.io.IOException
  * Read-only access to the public v2 API. These endpoints take the consumer key
  * only, with no user token, which is why the timeline works before login.
  */
+/**
+ * A blog name is data that arrives from Tumblr or from a link. Encoding it keeps a
+ * crafted value from turning into a different path on the same host.
+ */
+internal fun blogSegment(blog: String): String =
+    java.net.URLEncoder.encode(blog, "UTF-8")
+
 class TumblrApi(
     private val apiKey: String,
     private val consumerSecret: String = "",
@@ -44,7 +51,7 @@ class TumblrApi(
         offset: Int = 0,
         session: Session? = null,
     ): PostsResponse = withContext(Dispatchers.IO) {
-        val base = "https://api.tumblr.com/v2/blog/$blog/posts"
+        val base = "https://api.tumblr.com/v2/blog/${blogSegment(blog)}/posts"
         val params = linkedMapOf("limit" to limit.toString(), "offset" to offset.toString())
         val builder = base.toHttpUrl().newBuilder()
         params.forEach { (key, value) -> builder.addQueryParameter(key, value) }
@@ -86,7 +93,7 @@ class TumblrApi(
         limit: Int = 20,
         mode: String = "all",
     ): NotesPage = withContext(Dispatchers.IO) {
-        val base = "https://api.tumblr.com/v2/blog/$blog/notes"
+        val base = "https://api.tumblr.com/v2/blog/${blogSegment(blog)}/notes"
         val query = linkedMapOf(
             "id" to postId,
             "mode" to mode,
@@ -132,7 +139,7 @@ class TumblrApi(
         before: Long? = null,
         limit: Int = 20,
     ): ActivityPage = withContext(Dispatchers.IO) {
-        val base = "https://api.tumblr.com/v2/blog/$blog/notifications"
+        val base = "https://api.tumblr.com/v2/blog/${blogSegment(blog)}/notifications"
         val query = linkedMapOf("limit" to limit.toString())
         if (before != null) query["before"] = before.toString()
 
@@ -204,7 +211,7 @@ class TumblrApi(
         comment: String = "",
         tags: String = "",
     ) = withContext(Dispatchers.IO) {
-        val base = "https://api.tumblr.com/v2/blog/$blog/post/reblog"
+        val base = "https://api.tumblr.com/v2/blog/${blogSegment(blog)}/post/reblog"
         val params = linkedMapOf(
             "id" to postId,
             "reblog_key" to reblogKey,
@@ -295,7 +302,7 @@ class TumblrApi(
         fields: List<Pair<String, String>>,
         images: List<ByteArray> = emptyList(),
     ) = withContext(Dispatchers.IO) {
-        val base = "https://api.tumblr.com/v2/blog/$blog/post"
+        val base = "https://api.tumblr.com/v2/blog/${blogSegment(blog)}/post"
         val params = listOf("type" to type) + fields
         val signer = OAuth1(apiKey, consumerSecret, session.token, session.tokenSecret)
         val authorization = signer.authorizationHeader(
@@ -387,7 +394,7 @@ class TumblrApi(
     /** Deletes a post from the account's own blog. */
     suspend fun deletePost(session: Session, blog: String, postId: String) =
         withContext(Dispatchers.IO) {
-            val base = "https://api.tumblr.com/v2/blog/$blog/post/delete"
+            val base = "https://api.tumblr.com/v2/blog/${blogSegment(blog)}/post/delete"
             val params = linkedMapOf("id" to postId)
             val form = okhttp3.FormBody.Builder()
                 .apply { params.forEach { (key, value) -> add(key, value) } }
@@ -421,7 +428,7 @@ class TumblrApi(
         type: String,
         fields: Map<String, String>,
     ) = withContext(Dispatchers.IO) {
-        val base = "https://api.tumblr.com/v2/blog/$blog/post/edit"
+        val base = "https://api.tumblr.com/v2/blog/${blogSegment(blog)}/post/edit"
         val params = linkedMapOf("id" to postId, "type" to type).apply { putAll(fields) }
         val form = okhttp3.FormBody.Builder()
             .apply { params.forEach { (key, value) -> add(key, value) } }
@@ -447,7 +454,7 @@ class TumblrApi(
     /** One post by id, used to open the post an activity item points at. */
     suspend fun post(blog: String, id: String, session: Session? = null): TumblrPost? =
         withContext(Dispatchers.IO) {
-            val base = "https://api.tumblr.com/v2/blog/$blog/posts"
+            val base = "https://api.tumblr.com/v2/blog/${blogSegment(blog)}/posts"
             val params = linkedMapOf("id" to id)
             val builder = base.toHttpUrl().newBuilder()
             params.forEach { (key, value) -> builder.addQueryParameter(key, value) }
@@ -469,7 +476,7 @@ class TumblrApi(
 
     /** Public blog metadata, including the theme colors the cards borrow. */
     suspend fun blogInfo(blog: String, session: Session? = null): BlogInfo = withContext(Dispatchers.IO) {
-        val base = "https://api.tumblr.com/v2/blog/$blog/info"
+        val base = "https://api.tumblr.com/v2/blog/${blogSegment(blog)}/info"
         val builder = base.toHttpUrl().newBuilder()
         val auth = session?.let {
             OAuth1(apiKey, consumerSecret, it.token, it.tokenSecret)

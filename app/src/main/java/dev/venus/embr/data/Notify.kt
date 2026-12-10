@@ -110,6 +110,9 @@ object Notify {
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+            // The preview carries text other people wrote, so the lock screen
+            // gets the title and not the sentence.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .build()
         runCatching {
             NotificationManagerCompat.from(context).notify(ACTIVITY_ID, notification)
@@ -132,6 +135,11 @@ object Notify {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        // Addressed to the system installer rather than whatever claims the file
+        // type, so the APK is not offered to another app first.
+        context.packageManager.queryIntentActivities(intent, 0)
+            .firstOrNull { it.activityInfo.packageName.contains("packageinstaller", true) }
+            ?.let { intent.setPackage(it.activityInfo.packageName) }
         val pending = PendingIntent.getActivity(
             context,
             77,

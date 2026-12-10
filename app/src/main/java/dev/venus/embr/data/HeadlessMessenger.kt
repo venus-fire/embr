@@ -122,10 +122,14 @@ object HeadlessMessenger {
      * The conversation list, asked for from inside the page. `status` is kept so
      * a refusal is visible instead of looking like zero messages.
      */
+    /** Quotes a value as a JavaScript string literal, quotes and all. */
+    private fun jsString(value: String): String =
+        org.json.JSONObject.quote(value)
+
     internal fun script(blog: String): String = """
         (function(){
           window.__embrReply = '';
-          var participant = '$blog.tumblr.com';
+          var participant = ${jsString(blog + ".tumblr.com")};
           fetch('/svc/conversations?participant=' + encodeURIComponent(participant),
                 {credentials: 'include', headers: {'X-Requested-With': 'XMLHttpRequest'}})
             .then(function(r){ return r.text().then(function(t){

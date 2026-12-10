@@ -86,6 +86,13 @@ class MainActivity : ComponentActivity() {
 
     private fun readRoute(intent: android.content.Intent?) {
         val route = intent?.getStringExtra(EXTRA_ROUTE) ?: return
+        // The activity is exported, so this string can come from another app.
+        // Anything but the route shape this app writes is dropped.
+        val blog = route.split(':').getOrNull(1).orEmpty()
+        if (blog.isNotEmpty() && !blog.matches(Regex("^[A-Za-z0-9-]+$"))) {
+            android.util.Log.w("Embr", "route refused: bad blog name")
+            return
+        }
         Notify.Route.send(route)
     }
 
@@ -183,6 +190,16 @@ private fun EmbrRoot() {
             fallbackBlog = configuredBlog,
             onSignOut = {
                 store.clear()
+                // The OAuth token is not the only credential on the phone: the
+                // consent WebView leaves a tumblr.com session behind, which is what
+                // the Messages tab and the unread check use.
+                runCatching {
+                    android.webkit.CookieManager.getInstance().removeAllCookies(null)
+                    android.webkit.CookieManager.getInstance().flush()
+                }
+                dev.venus.embr.data.MessengerSession.reset()
+                dev.venus.embr.data.AppCache.clear()
+                java.io.File(context.filesDir, "embr-cache.json").delete()
                 session = null
                 signingIn = false
             },

@@ -52,6 +52,18 @@ object MessengerSession {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    /** Drops the page and its session, used when the account is signed out. */
+    fun reset() {
+        val existing = instance
+        instance = null
+        runCatching {
+            (existing?.parent as? ViewGroup)?.removeView(existing)
+            existing?.stopLoading()
+            existing?.clearHistory()
+            existing?.destroy()
+        }
+    }
+
     fun obtain(context: Context): WebView {
         instance?.let { existing ->
             // A WebView cannot have two parents, so clear the old holder before
@@ -70,8 +82,30 @@ object MessengerSession {
                 "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 " +
                     "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
             CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            // First-party messaging needs no third-party cookies, and accepting
+            // them lets a page inside the session set cookies for other origins.
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?,
+                ): Boolean {
+                    val target = request?.url ?: return false
+                    val host = target.host.orEmpty()
+                    // This view carries the account's web session. Anything that is
+                    // not Tumblr itself opens in the browser instead.
+                    if (host.endsWith("tumblr.com") || host.isEmpty()) return false
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                target,
+                            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                    return true
+                }
+
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     failed = false
                     loading = true

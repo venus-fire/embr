@@ -249,7 +249,7 @@ private fun AuthorizeWebView(
 
                 webChromeClient = object : WebChromeClient() {
                     override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                        Log.d("EmbrWeb", "${message.message()} @${message.lineNumber()}")
+                        Log.d("EmbrWeb", "console @${message.lineNumber()}")
                         return true
                     }
                 }
@@ -268,7 +268,7 @@ private fun AuthorizeWebView(
                     }
 
                     override fun onPageFinished(view: WebView, url: String) {
-                        Log.d("EmbrWeb", "finished $url title=${view.title}")
+                        Log.d("EmbrWeb", "finished ${android.net.Uri.parse(url).host}")
                         // This WebView reports a zero-height visual viewport to
                         // CSS, so 100vh resolves to 0 and Tumblr's authorize card
                         // collapses. The override replaces the two rules that
@@ -281,7 +281,10 @@ private fun AuthorizeWebView(
                         request: WebResourceRequest,
                         error: WebResourceError,
                     ) {
-                        Log.d("EmbrWeb", "error ${error.errorCode} ${error.description} ${request.url}")
+                        Log.d(
+                            "EmbrWeb",
+                            "error ${error.errorCode} ${android.net.Uri.parse(request.url.toString()).host}",
+                        )
                     }
                 }
             }

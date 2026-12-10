@@ -958,3 +958,27 @@ A build counts as good when `assembleDebug` exits 0 and
   yet, the list lands on the saved row number provisionally and jumps to the post
   as soon as the resolver finds it. Recording is held back until the restore
   settles, so a provisional landing cannot overwrite the saved post.
+
+### 0.30.0 — security pass
+
+Findings from a read-only audit, all closed:
+
+- **Update path.** `Updates.download` refuses a URL that is not https and stops at
+  the size the release advertises (or 120 MB). `signedLikeInstalled` compares the
+  archive's signer with the installed app's before anything is handed to the
+  installer, and runs on the notification path too, because that path bypasses
+  `install`. A mismatch deletes the file and says so. The `?: handlers.firstOrNull()`
+  fallback is gone: no system installer, no install.
+- **Sign out** clears the tumblr.com cookies, destroys `MessengerSession`, empties
+  `AppCache` and deletes the cache file, so the web session that the Messages tab
+  and the unread check use does not outlive the account.
+- **Messenger view** refuses third-party cookies and opens any non-tumblr.com
+  navigation in the system browser instead of in place.
+- **Logging.** The consent WebView logs the host only, never the authorize URL
+  (which carries the request token) and never the page title.
+- **Inputs.** `readRoute` drops a route whose blog is not `[A-Za-z0-9-]+`, and blog
+  names are percent-encoded into every API path by `blogSegment`.
+- **JavaScript.** `HeadlessMessenger` quotes the blog name with `JSONObject.quote`
+  instead of interpolating it inside a string literal.
+- **Notifications.** Activity previews are `VISIBILITY_PRIVATE`, and the install
+  notification is addressed to the system installer package.
