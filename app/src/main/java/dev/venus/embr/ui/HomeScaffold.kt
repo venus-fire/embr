@@ -204,18 +204,28 @@ fun HomeScaffold(
         val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 48
         scope.launch {
             if (atTop) {
-                // Fall back to the row on disk: a refresh replaces the feed, and
-                // the in-memory mark of where the reader was going can be gone by
-                // the time they tap again.
-                val saved = savedOffsets[destination.key]
-                    ?: AppCache.positions[destination.key]
-                if (saved != null && saved.first > 0) {
-                    listState.scrollToItem(saved.first, saved.second)
-                }
+                // The post is looked up again rather than trusting a row number: a
+                // refresh and an app update both shift rows, and the reader wants
+                // the post, not the arithmetic.
+                val wanted = AppCache.navReturn[destination.key]
+                val index = wanted?.let { AppCache.resolvers[destination.key]?.invoke(it) }
+                    ?: savedOffsets[destination.key]?.first
+                    ?: AppCache.positions[destination.key]?.first
+                if (index != null && index > 0) centerOn(listState, index, animate = true)
             } else {
-                savedOffsets[destination.key] =
-                    listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
-                listState.animateScrollToItem(0)
+                // Snapshot the post in the middle before jumping, so the tab can
+                // bring the reader back even after the feed is refetched.
+                middleItem(listState)?.let { middle ->
+                    AppCache.topKeys[destination.key]?.let { id ->
+                        AppCache.navReturn[destination.key] = id
+                    }
+                    savedOffsets[destination.key] = middle.index to 0
+                }
+                if (listState.firstVisibleItemIndex > 12) {
+                    listState.scrollToItem(0)
+                } else {
+                    listState.animateScrollToItem(0)
+                }
             }
         }
     }
@@ -398,8 +408,10 @@ fun HomeScaffold(
                         state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset < 48
                     }
                 }
-                val returnRow = savedOffsets[current.key] ?: AppCache.positions[current.key]
-                val canReturn = atTopNow && returnRow != null && returnRow.first > 0
+                val canReturn = atTopNow && (
+                    AppCache.navReturn[current.key] != null ||
+                        savedOffsets[current.key]?.first?.let { it > 0 } == true
+                    )
 
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,

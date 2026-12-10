@@ -1,5 +1,6 @@
 package dev.venus.embr.ui
 
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -74,10 +75,10 @@ fun TrackTopLevelScroll(listState: LazyListState) {
 /**
  * Remembers where a feed is scrolled to and puts the reader back there.
  *
- * The initial index on a `LazyListState` only applies on the first layout, so a
- * feed that starts empty loses it. This waits for rows, scrolls once, and only
- * then starts recording, which also stops the first `(0, 0)` emission from
- * overwriting the saved row before the restore runs.
+ * The row in the middle of the screen is the one worth remembering: a reader
+ * scrolling a feed is looking at the middle, and restoring the top row leaves
+ * them half a post off. The row is stored by post id, because rows change height
+ * as pictures arrive and a pixel offset goes stale.
  */
 @androidx.compose.runtime.Composable
 fun RememberPosition(
@@ -89,9 +90,6 @@ fun RememberPosition(
     val saved = androidx.compose.runtime.remember(key, listState) {
         dev.venus.embr.data.AppCache.positions[key]
     }
-    // The row that was at the top is remembered by identity. Rows change height
-    // when pictures arrive, so an index plus a pixel offset lands half a post
-    // away; the post itself does not move.
     val savedKey = androidx.compose.runtime.remember(key, listState) {
         dev.venus.embr.data.AppCache.topKeys[key]
     }
@@ -99,17 +97,22 @@ fun RememberPosition(
         androidx.compose.runtime.mutableStateOf(false)
     }
 
+    androidx.compose.runtime.DisposableEffect(key) {
+        dev.venus.embr.data.AppCache.resolvers[key] = { wanted ->
+            (0 until itemCount).firstOrNull { itemKeyAt?.invoke(it) == wanted }
+        }
+        onDispose { dev.venus.embr.data.AppCache.resolvers.remove(key) }
+    }
+
     androidx.compose.runtime.LaunchedEffect(key, itemCount) {
         if (!restored.value && itemCount > 0) {
             val byKey = savedKey?.let { wanted ->
                 (0 until itemCount).firstOrNull { itemKeyAt?.invoke(it) == wanted }
             }
-            if (byKey != null) {
-                listState.scrollToItem(byKey)
-                android.util.Log.i("Embr", "restored $key to row $byKey of $itemCount by key")
-            } else if (saved != null && saved.first > 0 && saved.first < itemCount) {
-                listState.scrollToItem(saved.first, saved.second)
-                android.util.Log.i("Embr", "restored $key to row ${saved.first} of $itemCount")
+            val index = byKey ?: saved?.first?.takeIf { it > 0 && it < itemCount }
+            if (index != null) {
+                centerOn(listState, index, animate = false)
+                android.util.Log.i("Embr", "restored $key to row $index of $itemCount")
             }
             restored.value = true
         }
@@ -118,15 +121,59 @@ fun RememberPosition(
     androidx.compose.runtime.LaunchedEffect(key, listState) {
         androidx.compose.runtime.snapshotFlow {
             listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
-        }.collect { position ->
+        }.collect {
             if (restored.value) {
-                val current = dev.venus.embr.data.AppCache.positions[key]
-                if (current != position) dev.venus.embr.data.AppCache.positions[key] = position
-                val top = itemKeyAt?.invoke(position.first)
-                if (top != null && dev.venus.embr.data.AppCache.topKeys[key] != top) {
-                    dev.venus.embr.data.AppCache.topKeys[key] = top
+                val middle = middleItem(listState) ?: return@collect
+                val position = middle.index to middle.offset
+                if (dev.venus.embr.data.AppCache.positions[key] != position) {
+                    dev.venus.embr.data.AppCache.positions[key] = position
+                }
+                val id = itemKeyAt?.invoke(middle.index)
+                if (id != null && dev.venus.embr.data.AppCache.topKeys[key] != id) {
+                    dev.venus.embr.data.AppCache.topKeys[key] = id
                 }
             }
         }
     }
+}
+
+/** The row nearest the middle of the viewport. */
+internal fun middleItem(
+    listState: androidx.compose.foundation.lazy.LazyListState,
+): androidx.compose.foundation.lazy.LazyListItemInfo? {
+    val info = listState.layoutInfo
+    if (info.visibleItemsInfo.isEmpty()) return null
+    val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+    return info.visibleItemsInfo.minByOrNull { item ->
+        kotlin.math.abs((item.offset + item.size / 2) - center)
+    }
+}
+
+/**
+ * Puts the row in the middle of the screen. A long jump is instant, because
+ * animating across hundreds of rows takes a long time and looks broken; a short
+ * one eases so the reader can see where they landed.
+ */
+internal suspend fun centerOn(
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    index: Int,
+    animate: Boolean = true,
+) {
+    if (index <= 0) {
+        if (animate) listState.animateScrollToItem(0) else listState.scrollToItem(0)
+        return
+    }
+    val distance = kotlin.math.abs(index - listState.firstVisibleItemIndex)
+    if (animate && distance <= 40) {
+        listState.animateScrollToItem(index)
+    } else {
+        listState.scrollToItem(index)
+    }
+    // The row is now at the top; shift so it sits in the middle. Its height is
+    // only known once it has been laid out, which the scroll above guaranteed.
+    val info = listState.layoutInfo
+    val row = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+    val delta = (row.offset + row.size / 2) - center
+    if (delta != 0) listState.scrollBy(delta.toFloat())
 }

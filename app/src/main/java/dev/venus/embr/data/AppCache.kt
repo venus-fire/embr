@@ -60,6 +60,16 @@ object AppCache {
     /** The post id at the top of each feed, which is the identity to restore to. */
     val topKeys = mutableStateMapOf<String, String>()
 
+    /**
+     * Where the tab button should return to. Separate from [topKeys] because the
+     * feed keeps overwriting that as the reader moves, and a tap on the tab has
+     * to survive a refresh and an app update between the two taps.
+     */
+    val navReturn = mutableStateMapOf<String, String>()
+
+    /** Turns a post id back into a row number, registered by each feed. */
+    val resolvers = mutableMapOf<String, (String) -> Int?>()
+
     fun clear() {
         dashboard.value = emptyList()
         timelines.clear()
@@ -70,6 +80,7 @@ object AppCache {
         followingTotal.value = 0
         positions.clear()
         topKeys.clear()
+        navReturn.clear()
     }
 }
 

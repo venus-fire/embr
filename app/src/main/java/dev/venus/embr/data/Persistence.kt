@@ -38,6 +38,7 @@ data class PersistedCache(
     val myBlogs: List<UserBlog> = emptyList(),
     val positions: Map<String, List<Int>> = emptyMap(),
     val topKeys: Map<String, String> = emptyMap(),
+    val navReturn: Map<String, String> = emptyMap(),
     val liked: Map<String, Boolean> = emptyMap(),
     val rebloggedTo: Map<String, String> = emptyMap(),
 )
@@ -122,6 +123,8 @@ fun applyPersisted(cache: PersistedCache) {
     AppCache.positions.clear()
     AppCache.topKeys.clear()
     AppCache.topKeys.putAll(cache.topKeys)
+    AppCache.navReturn.clear()
+    AppCache.navReturn.putAll(cache.navReturn)
     cache.positions.forEach { (key, value) ->
         AppCache.positions[key] = (value.getOrNull(0) ?: 0) to (value.getOrNull(1) ?: 0)
     }
@@ -144,6 +147,7 @@ fun snapshotCache(): PersistedCache = PersistedCache(
     myBlogs = AppCache.myBlogs.value,
     positions = AppCache.positions.mapValues { listOf(it.value.first, it.value.second) },
     topKeys = AppCache.topKeys.toMap(),
+    navReturn = AppCache.navReturn.toMap(),
     liked = InteractionIndex.liked.toMap(),
     rebloggedTo = InteractionIndex.rebloggedTo.toMap(),
 )

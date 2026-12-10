@@ -861,3 +861,15 @@ A build counts as good when `assembleDebug` exits 0 and
 - The dashboard tab button shows a down arrow when tapping it would return you to
   the row you left, and falls back to the row saved on disk when a refresh has
   replaced the feed.
+
+### 0.28.1
+
+- Position is taken from the row nearest the middle of the viewport and restored
+  centred (`middleItem` + `centerOn`), because restoring the top row left the
+  reader half a post out.
+- `centerOn` jumps instantly past 40 rows and animates inside that, so the tab
+  button no longer grinds through hundreds of rows on the way up.
+- The tab button snapshots the middle post id into `AppCache.navReturn`, which is
+  persisted, so the way back survives a refresh, an app update and a relaunch.
+  `AppCache.resolvers` (registered by `RememberPosition`) turns the id back into
+  a row, so the reader gets the post rather than an arithmetic guess.
