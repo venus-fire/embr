@@ -115,6 +115,11 @@ fun DashboardScreen(
         exhausted = false
         try {
             val page = api.dashboard(session)
+            android.util.Log.i(
+                "Embr",
+                "dashboard: ${page.size} posts, ${page.map { it.blogName }.distinct().size} blogs, " +
+                    page.map { it.blogName }.distinct().take(6).joinToString(","),
+            )
             posts = page
             AppCache.dashboard.value = page
             exhausted = page.isEmpty()

@@ -116,7 +116,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = "Looks for a newer release on GitHub when the app starts.",
+                            text = "Looks for a newer release on GitHub at launch and when you pull the dashboard.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -218,7 +218,7 @@ fun SettingsScreen(
             Text(
                 text = "There is no setting for feed order because Tumblr does not offer one. " +
                     "The dashboard endpoint returns posts in Tumblr's own order, which is " +
-                    "ranked rather than strictly newest first, and it accepts no sort " +
+                    "ranked, not strictly newest first, and it accepts no sort " +
                     "parameter. Sorting in the app would only reorder the twenty posts already " +
                     "fetched, so the feed would look chronological inside each page while the " +
                     "pages themselves stayed ranked. That reads as broken, so it is not offered.",
@@ -249,8 +249,8 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = "Checks your activity feed and your messages about every fifteen "
-                                + "minutes, and notifies you when something new arrives.",
+                            text = "Checks your activity feed and your messages on a timer, and notifies "
+                                + "you when something new arrives.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -439,10 +439,10 @@ fun SettingsScreen(
                     )
                 }
                 Text(
-                    text = "Without continuous checks, Android will not run the job more often than "
-                        + "every fifteen minutes. With them, the permanent notification is what "
-                        + "keeps the app awake enough to check more often. Unread messages are "
-                        + "read from the Messages tab's own page, and only while it is signed in.",
+                    text = "Android will not run a background job more often than every fifteen "
+                        + "minutes. The permanent notification is what lets the app check more "
+                        + "often. Unread messages come from the Messages tab's own page, so that "
+                        + "tab has to be signed in.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

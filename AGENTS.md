@@ -743,3 +743,12 @@ A build counts as good when `assembleDebug` exits 0 and
   `content_raw`, `is_root_item` and `post` only; there is no time on any
   generation. Per-note `timestamp` exists in `notes_info`, but that is the notes
   list, not the chain.
+
+### 0.26.3
+
+- Copy pass on the newer strings. The update row said the check runs at launch
+  only, which stopped being true when the pull started one. The background-check
+  row hardcoded fifteen minutes, which is wrong once the interval is chosen. The
+  feed-order paragraph used "rather than", which house style bans. The hex field
+  hint was a fragment. The continuous-checks paragraph said "keeps the app awake
+  enough", which names a feeling, and now names the mechanism.
