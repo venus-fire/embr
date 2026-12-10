@@ -557,6 +557,10 @@ data class TumblrPost(
     @SerialName("blog_name") val blogName: String = "",
     @SerialName("reblog_key") val reblogKey: String = "",
     @SerialName("parent_post_url") val parentPostUrl: String = "",
+    /** Link posts carry these; text, photo and quote posts leave them empty. */
+    @SerialName("url") val url: String = "",
+    @SerialName("description") val description: String = "",
+    @SerialName("link_author") val linkAuthor: String = "",
     @SerialName("reblogged_from_name") val rebloggedFromName: String = "",
     @SerialName("reblogged_root_name") val rebloggedRootName: String = "",
     val tags: List<String> = emptyList(),

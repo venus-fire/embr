@@ -481,3 +481,13 @@ A build counts as good when `assembleDebug` exits 0 and
   under the keyboard otherwise.
 - Do not turn either back into an `AlertDialog`. An outside tap or a back gesture
   discards the text, and there is no draft saved anywhere.
+
+### 0.13.0
+
+- The update card's controls are in a `FlowRow`. A `Row` with a `weight` spacer
+  gave the two text buttons whatever was left, which on a narrow phone was a few
+  characters, so "Stop updates" stacked one letter per line.
+- Link posts show their address. `url`, `description` and `link_author` were
+  never in the model, and `textBlocks` did not fall back to `description`, so a
+  link post rendered as a title with nothing under it. The address is now an
+  underlined, tappable line under the text, in the card and in the detail view.

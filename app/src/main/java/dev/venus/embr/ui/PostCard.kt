@@ -30,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -204,6 +205,13 @@ fun PostCard(
                     )
                 }
 
+                // A link post's address is the whole point of it, and the API
+                // keeps it out of the body, so it gets its own line.
+                if (post.url.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    LinkLine(url = post.url, accent = accent)
+                }
+
                 val footer = buildList {
                     if (post.tags.isNotEmpty()) add(post.tags.take(4).joinToString(" ") { "#$it" })
                 }.joinToString("   ·   ")
@@ -266,6 +274,33 @@ fun PostCard(
  * inside a reblog's HTML. Emoji spans are filtered out, because Tumblr serves
  * custom emoji as small images and they would render as post images.
  */
+/** The address of a link post, tappable, with the scheme trimmed for reading. */
+@Composable
+internal fun LinkLine(url: String, accent: Color) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val shown = url.removePrefix("https://").removePrefix("http://").trimEnd('/')
+    Text(
+        text = shown,
+        style = MaterialTheme.typography.bodySmall,
+        color = accent,
+        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+        maxLines = 2,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(url),
+                        ),
+                    )
+                }
+            },
+    )
+}
+
 /**
  * The text to show for a post. On a reblog, the flattened `body` is the whole
  * chain with bare usernames between the parts, so it reads as a column of names
@@ -284,6 +319,7 @@ internal fun textBlocks(post: TumblrPost): List<String> {
     val raw = post.body?.takeIf { it.isNotBlank() }
         ?: post.summary?.takeIf { it.isNotBlank() }
         ?: post.caption?.takeIf { it.isNotBlank() }
+        ?: post.description?.takeIf { it.isNotBlank() }
         ?: return emptyList()
     return listOf(htmlToText(raw)).filter { it.isNotBlank() }
 }

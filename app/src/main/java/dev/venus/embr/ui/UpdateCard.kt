@@ -2,6 +2,9 @@ package dev.venus.embr.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
  * dialog would. Two ways out besides installing: skip this version, or stop the
  * app asking about updates at all.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UpdateCard(
     settings: AppSettings,
@@ -76,9 +80,12 @@ fun UpdateCard(
             }
 
             Spacer(Modifier.height(10.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            // FlowRow, not Row: on a narrow phone the three controls used to be
+            // squeezed until "Stop updates" wrapped one letter per line.
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 if (UpdateState.installing) {
                     CircularProgressIndicator(
@@ -89,6 +96,7 @@ fun UpdateCard(
                         text = "Downloading",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 8.dp),
                     )
                 } else {
                     Button(onClick = {
@@ -97,12 +105,17 @@ fun UpdateCard(
                         Text("Install")
                     }
                 }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { UpdateState.skip(settings) }) {
-                    Text("Skip this one")
+                TextButton(
+                    onClick = { UpdateState.skip(settings) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Text("Skip this one", maxLines = 1)
                 }
-                TextButton(onClick = { UpdateState.stopAsking(settings) }) {
-                    Text("Stop updates")
+                TextButton(
+                    onClick = { UpdateState.stopAsking(settings) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Text("Stop updates", maxLines = 1)
                 }
             }
         }
