@@ -9,6 +9,10 @@
     <!-- Activity notifications. Android 13 and later want this granted at
          runtime; the app asks when the setting is switched on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Lets the app ask the user to be exempted from battery optimisation, which
+         is what stops the system delaying the fifteen minute check. Android still
+         shows its own confirmation. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
         android:name=".EmbrApp"

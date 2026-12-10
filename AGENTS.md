@@ -680,3 +680,16 @@ A build counts as good when `assembleDebug` exits 0 and
 - Verified on the Tank Mini: the page's own fetch answers 200 and the count parses,
   reporting 0 unread. The setting's text is corrected to say messages are
   included, and that they come from the signed-in Messages page.
+
+### 0.24.0
+
+- `AppSettings.checkIntervalMinutes` (15..720, default 15, prefs key
+  `check_interval_minutes`) drives the `PeriodicWorkRequestBuilder`; the chips in
+  Settings reschedule through `ActivityWorker.sync`. WorkManager itself refuses
+  anything under fifteen minutes.
+- Settings also offers the battery exemption:
+  `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` in the manifest, a row that reports
+  `PowerManager.isIgnoringBatteryOptimizations`, and the Allow button firing
+  `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, falling back to
+  `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` when a build refuses. The row
+  re-checks on `ON_RESUME` through a `LifecycleEventObserver`.

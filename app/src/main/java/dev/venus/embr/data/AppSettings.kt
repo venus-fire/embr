@@ -75,6 +75,19 @@ class AppSettings(context: Context) {
             prefs.edit().putString(KEY_LAST_ACTIVITY, value).apply()
         }
 
+    /**
+     * Minutes between background checks. Android will not run periodic work more
+     * often than fifteen, so that is the smallest offer.
+     */
+    var checkIntervalMinutes: Int
+        get() = prefs.getInt(KEY_INTERVAL, DEFAULT_INTERVAL)
+            .coerceIn(MIN_INTERVAL, MAX_INTERVAL)
+        set(value) {
+            prefs.edit()
+                .putInt(KEY_INTERVAL, value.coerceIn(MIN_INTERVAL, MAX_INTERVAL))
+                .apply()
+        }
+
     /** Unread conversations at the last check, so only new ones notify. */
     var lastUnreadMessages: Int
         get() = prefs.getInt(KEY_UNREAD, -1)
@@ -186,9 +199,15 @@ class AppSettings(context: Context) {
         const val MAX_DOUBLE_TAP_MS = 900
         const val DEFAULT_DOUBLE_TAP_MS = 300
 
+        /** WorkManager's floor is fifteen minutes; anything shorter is ignored. */
+        const val MIN_INTERVAL = 15
+        const val MAX_INTERVAL = 720
+        const val DEFAULT_INTERVAL = 15
+
         private const val KEY_BACKGROUND = "background_checks"
         private const val KEY_LAST_ACTIVITY = "last_activity_id"
         private const val KEY_UNREAD = "last_unread_messages"
+        private const val KEY_INTERVAL = "check_interval_minutes"
         private const val KEY_DOUBLE_TAP = "double_tap_window_ms"
         const val KEY_PER_BLOG = "per_blog_colors"
         const val KEY_MATERIAL_YOU = "material_you"

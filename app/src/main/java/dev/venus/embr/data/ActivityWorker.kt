@@ -76,9 +76,10 @@ class ActivityWorker(
         private const val NAME = "activity-check"
 
         /**
-         * Fifteen minutes is WorkManager's floor, not a choice. Android will not
-         * run a periodic job more often than that, and the exact time is up to
-         * the system's battery management.
+         * Fifteen minutes is WorkManager's floor, not a choice: Android will not
+         * run a periodic job more often. The interval above it comes from
+         * `AppSettings.checkIntervalMinutes`, and the exact moment is still the
+         * system's to decide.
          */
         fun sync(context: Context) {
             val settings = AppSettings(context)
@@ -87,7 +88,10 @@ class ActivityWorker(
                 manager.cancelUniqueWork(NAME)
                 return
             }
-            val request = PeriodicWorkRequestBuilder<ActivityWorker>(15, TimeUnit.MINUTES)
+            val request = PeriodicWorkRequestBuilder<ActivityWorker>(
+                    settings.checkIntervalMinutes.coerceAtLeast(15).toLong(),
+                    TimeUnit.MINUTES,
+                )
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED)

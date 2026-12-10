@@ -19,6 +19,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -271,6 +272,92 @@ fun SettingsScreen(
                             }
                         },
                     )
+                }
+                // Interval and battery exemption, because the system will delay a
+                // background check otherwise and the wait is otherwise invisible.
+                Text(
+                    text = "Check every",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(15, 30, 60, 120).forEach { minutes ->
+                        FilterChip(
+                            selected = settings.checkIntervalMinutes == minutes,
+                            onClick = {
+                                settings.checkIntervalMinutes = minutes
+                                dev.venus.embr.data.ActivityWorker.sync(context)
+                            },
+                            label = { Text("$minutes min") },
+                        )
+                    }
+                }
+                val power = context.getSystemService(android.os.PowerManager::class.java)
+                var ignoring by remember {
+                    mutableStateOf(power.isIgnoringBatteryOptimizations(context.packageName))
+                }
+                // Refresh when the screen comes back from the system dialog.
+                val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                androidx.compose.runtime.DisposableEffect(lifecycle) {
+                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                            ignoring = power.isIgnoringBatteryOptimizations(context.packageName)
+                        }
+                    }
+                    lifecycle.lifecycle.addObserver(observer)
+                    onDispose { lifecycle.lifecycle.removeObserver(observer) }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = if (ignoring) {
+                                "Battery checks are unrestricted"
+                            } else {
+                                "Battery optimisation is on"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = if (ignoring) {
+                                "Android will not delay the background check for battery."
+                            } else {
+                                "Android can delay or skip the check to save power. " +
+                                    "Allowing it to run without that limit keeps " +
+                                    "notifications timely."
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (!ignoring) {
+                        TextButton(
+                            onClick = {
+                                val intent = android.content.Intent(
+                                    android.provider.Settings
+                                        .ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                    android.net.Uri.parse("package:" + context.packageName),
+                                )
+                                runCatching { context.startActivity(intent) }
+                                    .onFailure {
+                                        // Some builds refuse the direct request and
+                                        // only offer the settings list.
+                                        runCatching {
+                                            context.startActivity(
+                                                android.content.Intent(
+                                                    android.provider.Settings
+                                                        .ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+                                                ),
+                                            )
+                                        }
+                                    }
+                            },
+                        ) { Text("Allow") }
+                    }
                 }
                 var probeResult by remember { mutableStateOf<String?>(null) }
                 var probing by remember { mutableStateOf(false) }
