@@ -1,18 +1,27 @@
 # Embr
 
-A Tumblr client for Android that shows you posts and nothing else: no ads, no
+<p align="center">
+  <a href="https://github.com/venus-fire/embr/releases/latest/download/app-release.apk">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20download-latest%20APK-ff5e1f?style=for-the-badge" alt="Download the latest APK" height="44">
+  </a>
+</p>
+
+A Tumblr client for Android that shows you posts and nothing else. No ads, no
 trackers, no analytics, no suggested content.
 
 Embr is a native Kotlin app built with Jetpack Compose. It talks to the public
-Tumblr v2 API over OAuth 1.0a and keeps everything on the phone. Everything it
-asks Android for is listed under [Permissions](#permissions), and the list is
+Tumblr v2 API over OAuth 1.0a and keeps what it fetches on the phone. Everything
+it asks Android for is listed under [Permissions](#permissions), and that list is
 short on purpose.
+
+The button above downloads the newest release APK directly. Every release installs
+over the last one, because the app is signed with its own key.
 
 ## What it does
 
 - **Dashboard** with infinite scroll, per-blog colors and pull to refresh. The
-  title tells you how many posts are loaded. The navigation bar hides while you
-  scroll down and returns when you scroll up.
+  title counts the posts loaded so far. The navigation bar hides while you scroll
+  down and returns when you scroll up.
 - **Any blog**, opened from a post, a reblog author, an activity row, the
   following list, or the messenger. Each one carries a Follow button that knows
   whether you already follow it.
@@ -45,24 +54,24 @@ short on purpose.
   storage permission is needed.
 - **Image viewer**: tap any picture for full screen, pinch or double tap to zoom,
   pan to the edges, swipe sideways through the rest of the post, swipe down to
-  close. Tapping a profile photo opens it the same way.
-- **Your place is kept**: each feed remembers the post you were reading and the
-  pixels into it, restores on a cold start, and the tab button jumps to the top
-  and back to where you were. Loading more posts, refreshing, and updating the
-  app do not lose it.
+  close. A profile photo opens the same way.
+- **Your place is kept**: each feed remembers the post you were reading and how
+  far into it you were, restores it on a cold start, and the tab button jumps to
+  the top and back again. Loading more posts, refreshing and updating the app do
+  not lose it.
 - **Your history is remembered**: posts you liked, here or anywhere else, show a
   filled heart, and posts you reblogged say which blog they went to.
 - **Offline and instant**: feeds, notes and blog colors are cached to disk, so
   opening the app paints the last thing you were reading before any request is
-  made. Pictures are cached too, and you can cap how much space they take.
+  made. Pictures are cached too, and you can cap the space they use.
 - **Notifications** for your activity feed and for unread messages, with a tap
   that opens the thing it was about. See [Background checks](#background-checks).
 - **Updates itself**: on launch, and whenever you pull the dashboard, it checks
   GitHub for a newer release and offers it as a card with a progress bar while it
-  downloads. Install, skip that version, or stop the checks. A download is refused
-  unless it is signed by the same key as the installed app, every install goes
-  through the system's own confirmation, and a notification brings the app back
-  afterwards.
+  downloads. Install it, skip that version, or stop the checks. A download is
+  refused unless it is signed by the same key as the installed app, every install
+  goes through the system's own confirmation, and a notification brings the app
+  back once it has finished.
 - **Appearance**: per-blog accents on or off, Material You, a six-role color
   palette you can edit with a picker or a hex code, and a text size setting that
   scales the whole app.
@@ -71,46 +80,46 @@ short on purpose.
 
 ## Background checks
 
-Activity and messages are checked on a timer. Below fifteen minutes that needs a
-foreground service, and Android requires a service to show an ongoing
-notification, so the two modes are:
+Activity and messages are checked on a timer. Anything below fifteen minutes
+needs a foreground service, and Android requires a service to show an ongoing
+notification, so there are two modes:
 
-- **Background checks** on its own: a job every 15, 30, 60 or 120 minutes. Android
-  decides the exact moment and may delay it to save power.
-- **Continuous checks** as well: a permanent notification stays in the shade and
-  the interval can be as short as one minute. The notification names the interval
-  in force and updates the moment you change it.
+- **Background checks** alone: a job every 15, 30, 60 or 120 minutes. Android
+  picks the moment and may delay it to save power.
+- **Continuous checks** as well: a notification stays in the shade and the
+  interval can go as low as one minute. That notification names the interval in
+  force and changes the moment you pick a different one.
 
-Frequent checks cost battery, and continuous checks cost more, because the phone is
-woken to reach Tumblr and a service runs the whole time. Settings says so where the
+Frequent checks cost battery, and continuous checks cost more, because the phone
+wakes to reach Tumblr and a service stays running. Settings says this where the
 controls are.
 
 A reboot ends both the timer and the service. The Start checks after a reboot
-switch puts them back without opening the app first.
+switch brings them back without opening the app first.
 
 Messages are read by asking the messenger page in the WebView the app already
 keeps open, because Tumblr has no messaging endpoint the app can call. Activity
-notifications work on their own.
+notifications do not depend on that page.
 
-Granting the battery exemption from Settings is worth doing: without it Android
+Granting the battery exemption from Settings is worth doing. Without it Android
 is free to skip or delay the checks.
 
-## What it deliberately does not do
+## What it does not do
 
-- No ads, promoted posts or "recommended for you" rows.
+- No ads, promoted posts, or "recommended for you" rows.
 - No crash reporting. If it breaks, it breaks quietly on your phone.
 - No feed reordering. The dashboard endpoint takes no sort parameter, so the
-  order is Tumblr's ranking. Sorting the twenty posts of one page in the app
-  would only make each page look chronological while the pages stayed ranked,
-  which reads as broken, so there is no switch for it.
-- **No messaging API exists.** The Messages tab loads Tumblr's own web messenger
-  in a WebView. It shares the session the sign-in left behind, so it opens signed
-  in and does not ask again.
+  order is Tumblr's ranking. Sorting the twenty posts of one page inside the app
+  would make each page look chronological while the pages stayed ranked, which
+  reads as broken.
+- No messaging API. The Messages tab loads Tumblr's own web messenger in a
+  WebView. It shares the session the sign-in left behind, so it opens signed in
+  and does not ask again.
 
-## Limits worth knowing
+## Limits
 
-- **The dashboard ends.** Tumblr hands out twenty posts at a time by offset and
-  stops serving once you are a few hundred posts in, either repeating posts or
+- **The dashboard runs out.** Tumblr hands out twenty posts at a time by offset
+  and stops serving once you are far enough down, either by repeating posts or by
   returning nothing. The app stops when a page brings nothing new. A blog's own
   timeline is chronological and keeps going as far back as the blog goes.
 - **A reblog has no timestamp of its own.** The chain behind a post carries the
@@ -118,19 +127,19 @@ is free to skip or delay the checks.
   the post's own date appears, at the top of its detail view.
 - **Unread messages come from the page, not from an API.** Tumblr exposes no
   messaging endpoint: requests for conversation data answer `401` to the app's
-  OAuth token and to its web cookies alike. The count is therefore read by asking
-  the messenger page, which is why it depends on that page keeping its session.
-- **Activity read state is local.** Tumblr keeps saying an item is unread until it
-  is read on the web, so Embr tracks which ones you have opened itself.
+  OAuth token and to its web cookies alike. The count is read by asking the
+  messenger page, which is why it depends on that page keeping its session.
+- **Activity read state is local.** Tumblr keeps calling an item unread until it
+  is read on the web, so Embr tracks which ones you have opened.
 
 ## Cache and storage
 
-Feeds, notes, themes and your read state live in one small file under the app's
+Feeds, notes, themes and read state live in one small file inside the app's
 private storage. Pictures live in a directory beside it, and Settings > Data takes
 a limit of 100 MB, 250 MB, 500 MB or 1 GB for them, with no limit as the default.
 Past the limit the pictures used least recently are deleted, at launch and as soon
-as you change it. Clear cache empties the feeds and themes; uninstalling removes
-everything.
+as you change the setting. Clear cache empties the feeds and themes. Uninstalling
+removes everything.
 
 ## Permissions
 
@@ -147,13 +156,9 @@ No storage, location, contacts, camera or microphone.
 
 ## Install
 
-Grab the APK from [Releases](../../releases) and install it. Android will warn
-about installing from outside the Play Store; that is expected, the app is not
-published there.
-
-The app is signed with its own key, so a future release installs straight over
-this one. You authorize your Tumblr account once, inside the app, and every
-release after 0.8.0 can update itself.
+Download the APK from [Releases](../../releases) and open it. Android warns about
+installing from outside the Play Store, which is expected because the app is not
+published there. Authorize your Tumblr account once, inside the app.
 
 ## Build
 
@@ -165,28 +170,28 @@ cp secret.properties.example secret.properties   # fill in your Tumblr app
 ./gradlew :app:assembleDebug
 ```
 
-The APK lands at `app/build/outputs/apk/debug/app-debug.apk`. For a release
-build, `./gradlew :app:assembleRelease` needs a signing key configured in
-`keystore.properties`; `AGENTS.md` describes that setup.
+The APK lands at `app/build/outputs/apk/debug/app-debug.apk`. A release build,
+`./gradlew :app:assembleRelease`, needs a signing key configured in
+`keystore.properties`. `AGENTS.md` describes that setup.
 
 `secret.properties` holds the OAuth consumer key and secret for your registered
-Tumblr application, plus the callback URL and the default blog, and is
-gitignored. Nothing else needs configuring.
+Tumblr application, plus the callback URL and the default blog. It is gitignored,
+and nothing else needs configuring.
 
 ## Privacy
 
-Nothing leaves the phone except requests to `api.tumblr.com`, `github.com` for
-the update check, and `tumblr.com` for the messenger page you opened. There is no
+Nothing leaves the phone except requests to `api.tumblr.com`, `github.com` for the
+update check, and `tumblr.com` for the messenger page you opened. There is no
 analytics SDK, no crash reporter, and no third-party network code beyond OkHttp
 and Coil.
 
-What it keeps on the phone: the OAuth token in app-private preferences, the
-tumblr.com session that sign-in leaves behind so the messenger works, your
-appearance and filter settings, a cache file of the feeds, notes, blog colors,
-read activity and which posts you liked or reblogged, cached pictures, the
-downloaded update, and whatever you choose to save under `Downloads/Embr`.
-Signing out clears the token, the web session and the cache. Uninstalling removes
-all of it except the downloads.
+On the phone it keeps the OAuth token in app-private preferences, the tumblr.com
+session that sign-in leaves behind so the messenger works, your appearance and
+filter settings, a cache file of the feeds, notes, blog colors, read activity and
+which posts you liked or reblogged, cached pictures, the downloaded update, and
+whatever you choose to save under `Downloads/Embr`. Signing out clears the token,
+the web session and the cache. Uninstalling removes all of it except the
+downloads.
 
 ## License
 
