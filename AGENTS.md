@@ -1153,3 +1153,11 @@ installer path, and 0.31.2 was published as its target. Nothing else changed.
   the last post id there. The anchor at the top is the header row, which has no
   post id, so the old id survived and the next launch resolved it and jumped back
   down past the top the reader had chosen. A blank key is ignored on restore.
+
+### 0.32.1
+
+- The "Embr is updated" reminder is gone: `InstallReturnReceiver`, its manifest
+  entry, `Notify.showUpdated` and `Updates.scheduleReturnReminder`. Venus does not
+  want a notification posted behind an update. The installer activity in its own
+  task is the whole handoff, and the app returns through the installer or the
+  launcher.

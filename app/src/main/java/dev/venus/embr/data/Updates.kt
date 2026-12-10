@@ -270,30 +270,6 @@ object Updates {
         }
     }
 
-    /**
-     * Android does not always leave the installer's Open button for an app that
-     * updates itself. This posts a way back in once the install has had time to
-     * finish, whether or not the installer stays up.
-     */
-    private fun scheduleReturnReminder(context: Context) {
-        val manager = context.getSystemService(android.app.AlarmManager::class.java) ?: return
-        val intent = Intent(context, InstallReturnReceiver::class.java)
-        val pending = android.app.PendingIntent.getBroadcast(
-            context,
-            4815,
-            intent,
-            android.app.PendingIntent.FLAG_UPDATE_CURRENT or
-                android.app.PendingIntent.FLAG_IMMUTABLE,
-        )
-        runCatching {
-            manager.set(
-                android.app.AlarmManager.RTC_WAKEUP,
-                System.currentTimeMillis() + 40_000,
-                pending,
-            )
-        }
-    }
-
     internal fun signedLikeInstalled(context: Context, file: java.io.File): Boolean = runCatching {
         val pm = context.packageManager
         // GET_SIGNING_CERTIFICATES exists from API 28; before that the older flag
@@ -434,10 +410,7 @@ object Updates {
             }
             if (opened) break
         }
-        if (opened) {
-            scheduleReturnReminder(context)
-            return true
-        }
+        if (opened) return true
 
         // 2. A package installer session. The confirmation arrives as a broadcast
         //    that InstallReceiver turns into the system dialog.
@@ -462,7 +435,6 @@ object Updates {
                 session.commit(callback.intentSender)
             }
             android.util.Log.i("Embr", "install session committed: $sessionId")
-            scheduleReturnReminder(context)
             true
         }.getOrDefault(false)) return true
 

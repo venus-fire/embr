@@ -119,29 +119,6 @@ object Notify {
         }
     }
 
-    /** A way back into the app once an update has installed. */
-    fun showUpdated(context: Context) {
-        createChannels(context)
-        val open = PendingIntent.getActivity(
-            context,
-            14,
-            Intent(context, dev.venus.embr.MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Embr is updated")
-            .setContentText("Tap to open the new version.")
-            .setAutoCancel(true)
-            .setContentIntent(open)
-            .build()
-        runCatching {
-            NotificationManagerCompat.from(context).notify(4103, notification)
-        }
-    }
-
     /**
      * An APK that finished downloading while the app was in the background. Android
      * will not let a background app open the installer, so the tap does it.

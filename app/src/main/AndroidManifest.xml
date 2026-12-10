@@ -40,10 +40,6 @@
         </receiver>
 
         <receiver
-            android:name=".data.InstallReturnReceiver"
-            android:exported="false" />
-
-        <receiver
             android:name=".data.InstallReceiver"
             android:exported="false" />
 

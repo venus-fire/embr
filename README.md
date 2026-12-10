@@ -69,9 +69,8 @@ over the last one, because the app is signed with its own key.
 - **Updates itself**: on launch, and whenever you pull the dashboard, it checks
   GitHub for a newer release and offers it as a card with a progress bar while it
   downloads. Install it, skip that version, or stop the checks. A download is
-  refused unless it is signed by the same key as the installed app, every install
-  goes through the system's own confirmation, and a notification brings the app
-  back once it has finished.
+  refused unless it is signed by the same key as the installed app, and every
+  install goes through the system's own confirmation.
 - **Appearance**: per-blog accents on or off, Material You, a six-role color
   palette you can edit with a picker or a hex code, and a text size setting that
   scales the whole app.
