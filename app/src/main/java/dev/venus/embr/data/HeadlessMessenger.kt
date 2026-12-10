@@ -6,148 +6,174 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
 
 /**
- * Reads unread direct messages out of the messenger page itself.
+ * Reads unread direct messages out of the messenger page.
  *
- * Tumblr's messaging endpoint answers 401 to every request the app can make, so
- * the page is the only thing that knows the count. A WebView of the same page,
- * sharing the app's cookie jar, renders that count and this reads it back.
+ * Tumblr answers 401 to every direct request for messaging data, including one
+ * signed with OAuth, so the only thing that can ask is the page itself. This
+ * opens the messenger offscreen, lets it authenticate with the browser session,
+ * and then runs the request from inside that page, where the browser supplies
+ * whatever the endpoint actually wants.
+ *
+ * Everything fails to null rather than throwing: a background check must never
+ * invent a notification.
  */
 object HeadlessMessenger {
 
-    /**
-     * A one-line report of what the headless page actually saw, for working out
-     * why a count is missing.
-     */
-    suspend fun diagnose(context: Context): String {
-        val jar = runCatching {
+    private const val PAGE = "https://www.tumblr.com/messaging"
+
+    /** Unread conversations, or null when the page could not tell us. */
+    suspend fun unreadCount(context: Context, blog: String, timeoutMs: Long = 45_000): Int? {
+        val reply = runInPage(context, blog, timeoutMs) ?: return null
+        return parseUnread(reply)
+    }
+
+    /** What the page reported, for the Check messages now button. */
+    suspend fun diagnose(context: Context, blog: String): String {
+        val cookies = runCatching {
             android.webkit.CookieManager.getInstance()
                 .getCookie("https://www.tumblr.com").orEmpty()
         }.getOrNull().orEmpty()
-        val names = jar.split("; ").filter { it.isNotBlank() }
-            .map { it.substringBefore("=") }
-        val raw = inspect(context, 30_000) ?: "no answer from the page"
-        // evaluateJavascript hands back a JSON-encoded string, so the quotes are
-        // escaped once more than the text itself.
-        val text = raw.replace("\\\"", "\"").trim('"')
-        val title = Regex("\"title\":\"(.*?)\"").find(text)?.groupValues?.getOrNull(1)
-        val head = Regex("\"head\":\"(.*?)\"").find(text)?.groupValues?.getOrNull(1)
-        return buildString {
-            append("cookies: ")
-            append(if (names.isEmpty()) "none" else names.joinToString(","))
-            append(" | title: ")
-            append(title ?: text.take(110))
-            append(" | text: ")
-            append(head?.take(90) ?: "-")
+        val reply = runInPage(context, blog, 45_000)
+            ?: return "cookies: " + cookieNames(cookies) + " | the page gave no answer"
+        return "cookies: " + cookieNames(cookies) + " | reply: " + reply.take(150)
+    }
+
+    private fun cookieNames(raw: String) = raw.split("; ")
+        .filter { it.isNotBlank() }
+        .joinToString(",") { it.substringBefore("=") }
+
+    /**
+     * Loads the messenger, then asks its own origin for the conversation list.
+     * Returns the reply text, or a short status line when the call was refused.
+     */
+    private suspend fun runInPage(context: Context, blog: String, timeoutMs: Long): String? {
+        val result = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        val done = CountDownLatch(1)
+        val main = Handler(Looper.getMainLooper())
+        var view: WebView? = null
+        var finished = false
+
+        fun finish(value: String?) {
+            if (finished) return
+            finished = true
+            result.set(value)
+            main.post {
+                runCatching { view?.stopLoading() }
+                runCatching { view?.destroy() }
+            }
+            done.countDown()
+        }
+
+        main.post {
+            runCatching {
+                val web = build(context)
+                view = web
+                web.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(v: WebView?, url: String?) {
+                        // The conversation list is drawn by script after the page
+                        // says it finished, so the fetch waits for that.
+                        main.postDelayed({
+                            v?.evaluateJavascript(script(blog)) { }
+                            poll(v, 40, ::finish)
+                        }, 5000)
+                    }
+                }
+                web.loadUrl(PAGE)
+            }.onFailure { finish(null) }
+        }
+
+        if (!done.await(timeoutMs, TimeUnit.MILLISECONDS)) finish(null)
+        return result.get()
+    }
+
+    /** Reads `window.__embrReply` until the injected fetch has filled it in. */
+    private fun poll(view: WebView?, attempts: Int, finish: (String?) -> Unit) {
+        if (attempts <= 0 || view == null) return
+        view.evaluateJavascript("window.__embrReply || ''") { value ->
+            val text = unescapeEval(value.orEmpty()).trim()
+            if (text.isNotBlank()) {
+                finish(text)
+            } else {
+                Handler(Looper.getMainLooper()).postDelayed({
+                    poll(view, attempts - 1, finish)
+                }, 250)
+            }
         }
     }
 
     /**
-     * Unread conversations, or null when the page could not tell us. Null covers
-     * "not signed in", "no badge on screen" and "took too long" alike, because a
-     * background check must never invent a notification.
+     * `evaluateJavascript` returns a JSON string literal, so the payload arrives
+     * with its quotes and newlines escaped one extra time.
      */
-    suspend fun unreadCount(context: Context, timeoutMs: Long = 30_000): Int? {
-        val raw = inspect(context, timeoutMs) ?: return null
-        return parse(raw)
+    private fun unescapeEval(value: String): String {
+        val trimmed = value.trim()
+        if (trimmed.isEmpty() || trimmed == "null") return ""
+        return runCatching {
+            kotlinx.serialization.json.Json.parseToJsonElement(trimmed)
+                .let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content ?: trimmed }
+        }.getOrDefault(trimmed)
     }
 
-    /** Pulls a number out of the page report. Kept separate so it can be tested. */
-    internal fun parse(raw: String): Int? {
-        val decoded = runCatching {
-            kotlinx.serialization.json.Json.parseToJsonElement(
-                raw.trim().trim('"').replace("\\\"", "\""),
-            ) as? kotlinx.serialization.json.JsonObject
+    /**
+     * The conversation list, asked for from inside the page. `status` is kept so
+     * a refusal is visible instead of looking like zero messages.
+     */
+    private fun script(blog: String): String = """
+        (function(){
+          window.__embrReply = '';
+          var participant = '$blog.tumblr.com';
+          fetch('/svc/conversations?participant=' + encodeURIComponent(participant),
+                {credentials: 'include', headers: {'X-Requested-With': 'XMLHttpRequest'}})
+            .then(function(r){ return r.text().then(function(t){
+               window.__embrReply = JSON.stringify({status: r.status, body: t.slice(0, 20000)});
+            }); })
+            .catch(function(e){ window.__embrReply = JSON.stringify({status: -1, body: String(e)}); });
+        })()
+    """
+
+    /**
+     * Sums `unread_messages_count` across the conversation list. A payload with
+     * no such field is zero unread, which is a real answer; a refused call is not.
+     */
+    internal fun parseUnread(reply: String): Int? {
+        val root = runCatching {
+            kotlinx.serialization.json.Json.parseToJsonElement(reply)
+        }.getOrNull() as? kotlinx.serialization.json.JsonObject ?: return null
+        val status = (root["status"] as? kotlinx.serialization.json.JsonPrimitive)
+            ?.content?.toIntOrNull() ?: return null
+        if (status != 200) return null
+        val body = (root["body"] as? kotlinx.serialization.json.JsonPrimitive)?.content
+            ?: return null
+        val payload = runCatching {
+            kotlinx.serialization.json.Json.parseToJsonElement(body)
         }.getOrNull() ?: return null
-        val title = decoded["title"]?.toString()?.trim('"').orEmpty()
-        if (title.contains("Login", ignoreCase = true)) return null
-        // A leading number in the title is the usual badge, "(3) Messages".
-        Regex("^\\((\\d+)\\)").find(title)?.groupValues?.getOrNull(1)?.toIntOrNull()
-            ?.let { return it }
-        val badges = (decoded["badges"] as? kotlinx.serialization.json.JsonArray) ?: return null
-        for (badge in badges) {
-            val text = badge.toString()
-            Regex("=>\\s*(\\d+)").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
-                ?.let { return it }
+        val array = when (payload) {
+            is kotlinx.serialization.json.JsonArray -> payload
+            is kotlinx.serialization.json.JsonObject ->
+                payload["response"] as? kotlinx.serialization.json.JsonArray
+            else -> null
+        } ?: return 0
+        var total = 0
+        array.forEach { element ->
+            val obj = element as? kotlinx.serialization.json.JsonObject ?: return@forEach
+            val count = (obj["unread_messages_count"] as? kotlinx.serialization.json.JsonPrimitive)
+                ?.content?.toIntOrNull() ?: 0
+            total += count
         }
-        return null
+        return total
     }
-
-    /** Opens the messenger, waits for it, and returns what the page says. */
-    suspend fun inspect(context: Context, timeoutMs: Long = 25_000): String? =
-        suspendCancellableCoroutine { continuation ->
-            val main = Handler(Looper.getMainLooper())
-            var view: WebView? = null
-            val done = CountDownLatch(1)
-            var answered = false
-
-            fun finish(value: String?) {
-                if (answered) return
-                answered = true
-                main.post {
-                    runCatching { view?.stopLoading() }
-                    runCatching { view?.destroy() }
-                }
-                done.countDown()
-                if (continuation.isActive) continuation.resume(value)
-            }
-
-            main.post {
-                runCatching {
-                    val web = build(context)
-                    view = web
-                    web.webViewClient = object : WebViewClient() {
-                        override fun onPageFinished(v: WebView?, url: String?) {
-                            // Give the app's own JavaScript a moment to paint the
-                            // badge after the page reports finished.
-                            Handler(Looper.getMainLooper()).postDelayed({
-                                v?.evaluateJavascript(SCRIPT) { json -> finish(json) }
-                            }, 4000)
-                        }
-                    }
-                    web.loadUrl("https://www.tumblr.com/messaging")
-                }.onFailure { finish(null) }
-            }
-
-            if (!done.await(timeoutMs, TimeUnit.MILLISECONDS)) {
-                finish(null)
-            }
-        }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun build(context: Context): WebView = WebView(context).apply {
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
-        // The app's own WebView sets this; without it a page that reads its
-        // session from an embedded frame stays logged out.
-        android.webkit.CookieManager.getInstance()
-            .setAcceptThirdPartyCookies(this, true)
         settings.userAgentString =
             "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
     }
-
-    private const val SCRIPT = """
-        (function(){
-          try {
-            var title = document.title || '';
-            var text = (document.body ? document.body.innerText : '') || '';
-            var badges = [];
-            var nodes = document.querySelectorAll('[aria-label],[data-testid],[class]');
-            for (var i = 0; i < nodes.length && badges.length < 12; i++) {
-              var el = nodes[i];
-              var label = (el.getAttribute('aria-label')||'') + '|' + (el.getAttribute('data-testid')||'');
-              if (/unread|message|badge|count/i.test(label)) {
-                badges.push(label + ' => ' + (el.innerText||'').slice(0,40));
-              }
-            }
-            return JSON.stringify({title: title, head: text.slice(0,300), badges: badges});
-          } catch (e) { return 'error ' + e; }
-        })()
-    """
 }

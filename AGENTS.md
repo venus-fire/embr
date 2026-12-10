@@ -661,3 +661,16 @@ A build counts as good when `assembleDebug` exits 0 and
 - The in-app page and the headless one share the cookie jar but not the JS state,
   so the headless read only produces a number once the messenger has been signed
   in and the session cookie is present.
+
+### 0.23.0
+
+- The badge scrape was the wrong idea. `HeadlessMessenger` now loads the
+  messenger page offscreen and then runs `fetch('/svc/conversations?participant=
+  <blog>.tumblr.com', {credentials: 'include'})` **from inside the page**, so the
+  browser supplies whatever that endpoint wants. The reply is read back from
+  `window.__embrReply` and `unread_messages_count` is summed per conversation.
+  A status other than 200 answers null; a 200 with no conversations answers 0.
+- On the Tank Mini the page loads signed in (cookies include `sid`), so the
+  offscreen WebView does inherit the session. The earlier null was a scrape that
+  found no `(N)` badge, plus a diagnostics string that forgot to unescape the
+  evaluateJavascript payload.

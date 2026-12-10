@@ -47,7 +47,7 @@ class ActivityWorker(
 
         // Direct messages are checked whether or not the activity feed has
         // anything new, and a first run only records where things stand.
-        val unread = HeadlessMessenger.unreadCount(applicationContext)
+        val unread = HeadlessMessenger.unreadCount(applicationContext, session.blogName)
         android.util.Log.i("Embr", "dm count = " + unread)
         if (unread != null) {
             val previous = settings.lastUnreadMessages

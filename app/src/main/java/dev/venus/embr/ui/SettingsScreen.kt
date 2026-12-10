@@ -282,9 +282,13 @@ fun SettingsScreen(
                             val (count, report) = kotlinx.coroutines.withContext(
                                 kotlinx.coroutines.Dispatchers.IO,
                             ) {
-                                val c = dev.venus.embr.data.HeadlessMessenger.unreadCount(context)
+                                val blogName = dev.venus.embr.data.CredentialStore(context)
+                                    .load()?.blogName.orEmpty()
+                                val c = dev.venus.embr.data.HeadlessMessenger
+                                    .unreadCount(context, blogName)
                                 val r = if (c == null) {
-                                    dev.venus.embr.data.HeadlessMessenger.diagnose(context)
+                                    dev.venus.embr.data.HeadlessMessenger
+                                        .diagnose(context, blogName)
                                 } else {
                                     ""
                                 }
