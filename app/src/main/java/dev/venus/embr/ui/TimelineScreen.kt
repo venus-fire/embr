@@ -103,11 +103,13 @@ fun TimelineScreen(
     // down a different blog's timeline.
     LaunchedEffect(blog) { listState.scrollToItem(0) }
 
-    // A reblog from anywhere in the app bumps this blog's revision, which is the
-    // only signal that the timeline has a new top post without a pull.
-    val revision = AppCache.revisions[blog]
-    LaunchedEffect(revision) {
-        if ((revision ?: 0) > 0) {
+    // A reblog marks this blog as stale. Keyed on the mark as well as the blog so
+    // it fires both when the tab is opened and when a reblog lands while the
+    // reader is already on it. Nothing is fetched for a tab that is not composed.
+    val staleMark = AppCache.revisions[blog]
+    LaunchedEffect(blog, staleMark) {
+        if ((staleMark ?: 0) > 0) {
+            AppCache.revisions[blog] = 0
             AppCache.timelines.remove(blog)
             attempt++
         }

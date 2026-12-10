@@ -40,9 +40,9 @@ object AppCache {
     }
 
     /**
-     * A counter per blog that a timeline watches to refetch. A reblog writes a new
-     * post on the destination blog, and nothing else about the screen changes, so
-     * this is what makes My blog show it without a pull.
+     * Blogs with a new post the app has not shown yet, counted per blog. A reblog
+     * marks its destination here, and the timeline clears the mark and refetches
+     * when that tab is opened, so no fetch happens for a screen nobody is on.
      */
     val revisions = mutableStateMapOf<String, Int>()
 

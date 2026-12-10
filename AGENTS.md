@@ -777,3 +777,11 @@ A build counts as good when `assembleDebug` exits 0 and
   and refetches when its blog's counter changes, dropping the cached page first.
   Before this the reblog wrote a new post on Tumblr and My blog kept showing the
   list it had already fetched.
+
+### 0.26.7
+
+- The revision mark is now consumed by the timeline rather than pushed by the
+  reblog. A reblog only sets `AppCache.revisions[blog]`; `TimelineScreen` clears
+  the mark and refetches when it composes with the mark set, which covers opening
+  the tab later and a reblog landing while the tab is already open. No fetch is
+  made for a timeline nobody is looking at.
