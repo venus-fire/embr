@@ -67,6 +67,9 @@ object AppCache {
      */
     val navReturn = mutableStateMapOf<String, String>()
 
+    /** Row and pixel offset of the spot the tab button returns to. */
+    val navReturnPos = mutableStateMapOf<String, Pair<Int, Int>>()
+
     /** Turns a post id back into a row number, registered by each feed. */
     val resolvers = mutableMapOf<String, (String) -> Int?>()
 
@@ -81,6 +84,7 @@ object AppCache {
         positions.clear()
         topKeys.clear()
         navReturn.clear()
+        navReturnPos.clear()
     }
 }
 

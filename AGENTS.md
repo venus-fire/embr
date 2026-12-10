@@ -932,3 +932,14 @@ A build counts as good when `assembleDebug` exits 0 and
   after a correction and stops after five.
 - Short jumps use the same crossfade as long ones. The animated short scroll felt
   sticky beside it and the button should do one thing.
+
+### 0.29.0
+
+- Position is the first visible row plus the pixels scrolled into it, recorded
+  straight from `firstVisibleItemIndex` / `firstVisibleItemScrollOffset` and its
+  row key. The centring, the anchor hold and every post-restore correction are
+  gone: they were correcting against stale layouts, which is what bounced.
+- The tab button stores the row and offset it leaves, in `AppCache.navReturnPos`
+  (persisted), and returns to that row and offset. Jumping to the top and then
+  killing the app therefore reopens at the top, because that is where the reader
+  left it, with the button able to take them back down.

@@ -23,6 +23,20 @@ class PositionCacheTest {
     }
 
     @Test
+    fun returnSpotSurvivesSnapshotAndRestore() {
+        AppCache.clear()
+        AppCache.navReturn["dashboard"] = "12345"
+        AppCache.navReturnPos["dashboard"] = 61 to 240
+
+        val saved = snapshotCache()
+        AppCache.clear()
+        applyPersisted(saved)
+
+        assertEquals("12345", AppCache.navReturn["dashboard"])
+        assertEquals(61 to 240, AppCache.navReturnPos["dashboard"])
+    }
+
+    @Test
     fun missingPositionsRestoreAsEmpty() {
         AppCache.clear()
         applyPersisted(PersistedCache())
