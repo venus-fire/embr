@@ -45,10 +45,18 @@ object Checker {
      * Reads the unread message count from the messenger page and notifies when it
      * rises. Returns the count, or null when the page could not say.
      */
-    suspend fun checkMessages(context: Context): Int? {
+    suspend fun checkMessages(context: Context, allowHeavyRead: Boolean = true): Int? {
         val settings = AppSettings(context)
         val session = CredentialStore(context).load() ?: return null
-        val unread = HeadlessMessenger.unreadCount(context, session.blogName)
+        // The session's own page is already open, so asking it is one script call.
+        // Building a fresh WebView is the expensive fallback, used when that page
+        // has no session or has not been created.
+        val unread = MessengerSession.unreadCount(context, session.blogName)
+            ?: if (allowHeavyRead) {
+                HeadlessMessenger.unreadCount(context, session.blogName)
+            } else {
+                null
+            }
         android.util.Log.i("Embr", "dm count = $unread")
         if (unread != null) {
             val previous = settings.lastUnreadMessages

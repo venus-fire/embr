@@ -708,3 +708,14 @@ A build counts as good when `assembleDebug` exits 0 and
   prefs reads at first, so the switches changed the stored value while the UI kept
   showing the old one.
 - WorkManager is cancelled while the service runs, so nothing double-checks.
+
+### 0.25.1
+
+- `MessengerSession.unreadCount(context, blog)` polls the page the app already
+  keeps open: it runs `HeadlessMessenger.script` in that instance and reads
+  `window.__embrReply`, retrying for up to twenty seconds. `Checker.checkMessages`
+  tries that first and only builds a fresh WebView (`allowHeavyRead`) when the
+  session page has nothing to say, which the service limits to once every five
+  minutes. So message reads are one script call per check, not a page load.
+- The session WebView is still created in `MainActivity.onCreate` when a session
+  exists, so the page is warm before the first check.

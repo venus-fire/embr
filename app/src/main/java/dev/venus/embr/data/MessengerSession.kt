@@ -88,6 +88,35 @@ object MessengerSession {
         return created
     }
 
+    /**
+     * Unread conversations, read from the page this session already has open.
+     *
+     * The page is kept alive for the whole process, so asking it costs one script
+     * call instead of building a WebView and loading Tumblr again. That is what
+     * makes a one minute poll affordable.
+     */
+    suspend fun unreadCount(context: Context, blog: String, timeoutMs: Long = 20_000): Int? =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            val web = obtain(context)
+            if (web.url.isNullOrBlank()) web.loadUrl("https://www.tumblr.com/messaging")
+            web.evaluateJavascript(HeadlessMessenger.script(blog)) { }
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (System.currentTimeMillis() < deadline) {
+                kotlinx.coroutines.delay(300)
+                val deferred = kotlinx.coroutines.CompletableDeferred<String?>()
+                web.evaluateJavascript("window.__embrReply || ''") { raw ->
+                    val text = raw.orEmpty().trim().trim('"')
+                    deferred.complete(if (text.isBlank() || text == "null") null else text)
+                }
+                val value = kotlinx.coroutines.withTimeoutOrNull(3000) { deferred.await() }
+                    ?: continue
+                return@withContext HeadlessMessenger.parseUnread(
+                    value.replace("\\\"", "\""),
+                )
+            }
+            null
+        }
+
     /** Sends the messenger back to its start page, for a manual retry. */
     fun reload() {
         failed = false

@@ -122,7 +122,7 @@ object HeadlessMessenger {
      * The conversation list, asked for from inside the page. `status` is kept so
      * a refusal is visible instead of looking like zero messages.
      */
-    private fun script(blog: String): String = """
+    internal fun script(blog: String): String = """
         (function(){
           window.__embrReply = '';
           var participant = '$blog.tumblr.com';

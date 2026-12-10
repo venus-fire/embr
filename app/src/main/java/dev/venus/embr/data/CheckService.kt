@@ -61,12 +61,13 @@ class CheckService : Service() {
             }
             val minutes = settings.checkIntervalMinutes.coerceAtLeast(1)
             val result = runCatching { Checker.checkActivity(applicationContext) }
-            val messages = if (System.currentTimeMillis() - lastMessageCheck >= 5 * 60_000L) {
-                lastMessageCheck = System.currentTimeMillis()
-                runCatching { Checker.checkMessages(applicationContext) }.getOrNull()
-            } else {
-                null
-            }
+            // Every minute is fine for the session's own page; the WebView-building
+            // fallback is limited to once every five minutes.
+            val heavy = System.currentTimeMillis() - lastMessageCheck >= 5 * 60_000L
+            if (heavy) lastMessageCheck = System.currentTimeMillis()
+            val messages = runCatching {
+                Checker.checkMessages(applicationContext, allowHeavyRead = heavy)
+            }.getOrNull()
             notifyForeground(
                 buildNotification(minutes, result.getOrDefault(0), messages),
             )
