@@ -16,6 +16,14 @@ class EmbrApp : Application(), ImageLoaderFactory {
             WebView.setWebContentsDebuggingEnabled(true)
         }
         dev.venus.embr.data.CacheWriter.attach(this)
+        // Honour a lowered cache limit at launch rather than waiting for the next
+        // picture to be stored.
+        dev.venus.embr.data.ImageCache.trim(
+            java.io.File(filesDir, "image-cache"),
+            dev.venus.embr.data.ImageCache.bytesFor(
+                dev.venus.embr.data.AppSettings(this).cacheLimitMb,
+            ),
+        )
 
     }
 
@@ -24,15 +32,6 @@ class EmbrApp : Application(), ImageLoaderFactory {
      * avatar and photo, and a post scrolled past still shows its images after a
      * restart.
      */
-    override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
-        .memoryCache {
-            MemoryCache.Builder(this).maxSizePercent(0.2).build()
-        }
-        .diskCache {
-            DiskCache.Builder()
-                .directory(filesDir.resolve("image-cache"))
-                .maxSizeBytes(256L * 1024 * 1024)
-                .build()
-        }
-        .build()
+    override fun newImageLoader(): ImageLoader = dev.venus.embr.data.ImageCache.build(this)
+
 }

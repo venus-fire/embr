@@ -677,6 +677,49 @@ fun SettingsScreen(
                     .padding(vertical = 10.dp),
             )
 
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Picture cache limit",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Text(
+                text = "Pictures you have already seen are kept on the phone. Once the " +
+                    "cache passes this size, the ones used least recently are deleted. " +
+                    "Zero keeps everything.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf(0, 100, 250, 500, 1000).forEach { mb ->
+                    FilterChip(
+                        selected = settings?.cacheLimitMb == mb,
+                        onClick = {
+                            val live = settings ?: return@FilterChip
+                            live.cacheLimitMb = mb
+                            dev.venus.embr.data.ImageCache.apply(context)
+                        },
+                        label = { Text(if (mb == 0) "No limit" else "$mb MB") },
+                    )
+                }
+            }
+            SettingRow(
+                label = "Pictures on disk",
+                value = run {
+                    val dir = java.io.File(context.filesDir, "image-cache")
+                    val bytes = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                    when {
+                        bytes > 1024 * 1024 -> "${bytes / (1024 * 1024)} MB"
+                        else -> "${bytes / 1024} KB"
+                    }
+                },
+            )
+
             SectionTitle("Feed order")
             Text(
                 text = "There is no setting for feed order because Tumblr does not offer one. " +

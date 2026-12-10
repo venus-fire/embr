@@ -53,6 +53,18 @@ class AppSettings(context: Context) {
         }
 
     /**
+     * Largest the picture cache may grow, in megabytes. Zero means no limit. The
+     * cache evicts its least recently used files once it passes this, which is the
+     * oldest content going first.
+     */
+    var cacheLimitMb: Int
+        get() = cacheLimitState.value
+        set(value) {
+            cacheLimitState.value = value
+            prefs.edit().putInt(KEY_CACHE_LIMIT, value).apply()
+        }
+
+    /**
      * Whether the checks start again after the phone reboots. WorkManager jobs and
      * a foreground service both end with a restart, and without this the app has
      * to be opened before anything is checked again.
@@ -173,6 +185,8 @@ class AppSettings(context: Context) {
 
     private val startAtBootState = mutableStateOf(prefs.getBoolean(KEY_START_AT_BOOT, false))
 
+    private val cacheLimitState = mutableStateOf(prefs.getInt(KEY_CACHE_LIMIT, 0))
+
     private val backgroundChecksState = mutableStateOf(prefs.getBoolean(KEY_BACKGROUND, false))
     // Compose only re-runs a composable when state it read changes, so these two
     // need to be state, not a prefs read on every get.
@@ -282,6 +296,7 @@ class AppSettings(context: Context) {
         private const val KEY_DOUBLE_TAP = "double_tap_window_ms"
 private const val KEY_BLOCKED_TAGS = "blocked_tags"
 private const val KEY_START_AT_BOOT = "start_at_boot"
+private const val KEY_CACHE_LIMIT = "cache_limit_mb"
         const val KEY_PER_BLOG = "per_blog_colors"
         const val KEY_MATERIAL_YOU = "material_you"
         const val KEY_CUSTOM = "custom_palette"

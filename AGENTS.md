@@ -1115,3 +1115,12 @@ Findings from a read-only audit, all closed:
   Tumblr keeps saying an item is unread until it is read on the web, which is why
   the dots never went away. Opening a row clears its dot, "Clear new" in the
   Activity header clears them all, and the header counts only what is still new.
+
+### 0.31.9
+
+- Settings > Data has a picture cache limit: No limit, 100, 250, 500 or 1000 MB.
+  `AppSettings.cacheLimitMb` feeds `ImageCache.bytesFor`, and `ImageCache.apply`
+  rebuilds Coil's loader at the new size so the change takes effect without a
+  restart. Coil evicts least recently used files, and `ImageCache.trim` deletes the
+  oldest by mtime on launch and on every change, down to ninety percent of the cap.
+  The row under it reports how much is on disk.
