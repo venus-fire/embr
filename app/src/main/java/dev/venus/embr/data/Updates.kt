@@ -117,6 +117,11 @@ object UpdateState {
                     // app closes behind it, so the install lands on a cold start
                     // rather than on a window that no longer matches its code.
                     Updates.closeBehindInstaller(context)
+                } else if (android.os.Build.VERSION.SDK_INT >= 26 &&
+                    !context.packageManager.canRequestPackageInstalls()
+                ) {
+                    message = "Allow Embr to install unknown apps in the screen that just " +
+                        "opened, then press update again."
                 } else {
                     // Backgrounded, so Android blocked the installer. Hand it over
                     // as a notification instead of showing an error.
@@ -166,9 +171,9 @@ object Updates {
             @Suppress("DEPRECATION")
             activity.overridePendingTransition(0, android.R.anim.fade_out)
         }
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            android.os.Process.killProcess(android.os.Process.myPid())
-        }, 350)
+        // No process kill here. Killing the process a third of a second after the
+        // intent was sent took the installer down with it often enough that the
+        // dialogue never appeared; finishing the activity is the whole handoff.
     }
 
     suspend fun latestRelease(): GhRelease? = withContext(Dispatchers.IO) {
@@ -246,6 +251,23 @@ object Updates {
      * back to a notification instead of pretending it worked.
      */
     fun install(context: Context, file: File): Boolean {
+        // Android will refuse the installer without this, and the refusal shows up
+        // only as the dialogue never appearing. Ask for the permission first and
+        // take the reader to the screen that grants it.
+        if (android.os.Build.VERSION.SDK_INT >= 26 &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            android.util.Log.w("Embr", "install blocked: unknown sources not allowed")
+            runCatching {
+                context.startActivity(
+                    Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${context.packageName}"),
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            return false
+        }
         val uri: Uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.files",
@@ -255,17 +277,29 @@ object Updates {
             setDataAndType(uri, "application/vnd.android.package-archive")
             clipData = android.content.ClipData.newRawUri(null, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            // Only a non-activity caller needs its own task; asking for one from
+            // inside the app splits the handoff and the dialogue can be dropped.
+            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         val handlers = context.packageManager.queryIntentActivities(intent, 0)
         val installer = handlers.firstOrNull {
             it.activityInfo.packageName.contains("packageinstaller", ignoreCase = true)
         } ?: handlers.firstOrNull()
         if (installer != null) {
+            // An explicit grant is what actually carries the read permission across
+            // processes; the flag alone is ignored by some installers.
+            runCatching {
+                context.grantUriPermission(
+                    installer.activityInfo.packageName,
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
             intent.setPackage(installer.activityInfo.packageName)
         }
         return runCatching {
             context.startActivity(intent)
+            android.util.Log.i("Embr", "installer opened with ${installer?.activityInfo?.packageName}")
             true
         }.getOrElse { failure ->
             android.util.Log.w("Embr", "installer refused: ${failure.message}")

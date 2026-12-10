@@ -905,3 +905,14 @@ A build counts as good when `assembleDebug` exits 0 and
   longer hides itself after the button is pressed.
 - The resolver carries `headerCount`, which it was missing: it returned a post
   index where the list wanted a row index.
+
+### 0.28.5
+
+- The updater killed its own process 350 ms after sending the install intent, which
+  took the installer down with it. The activity finish is the handoff; the kill is
+  gone.
+- `install` checks `canRequestPackageInstalls()` first and opens the unknown-sources
+  screen for the app when it is off, since Android refuses the installer silently
+  otherwise. It grants the content URI to the installer package explicitly, keeps
+  `FLAG_ACTIVITY_NEW_TASK` for non-activity callers only, and logs which package it
+  handed the APK to.
