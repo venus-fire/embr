@@ -1041,3 +1041,16 @@ Findings from a read-only audit, all closed:
   foreground activity keeps the handoff on screen. The session and the older
   `ACTION_INSTALL_PACKAGE` remain as second and third attempts, each logged.
 - The unused `closeBehindInstaller` helper is gone.
+
+### 0.31.0
+
+- Install order changed: the installer activity is tried with `ACTION_INSTALL_PACKAGE`
+  and then `ACTION_VIEW`, both addressed to
+  `com.google.android.packageinstaller/PackageInstallerActivity`. A session install
+  applies the package without leaving its screen up, which is why the app dropped
+  to the home screen instead of offering Open. Each refusal logs its exception.
+- Settings gained hierarchy: section headers are a title with an accent bar and a
+  rule, spacing comes from the header rather than loose `Spacer`s, the theme entry
+  is a row with a chevron, and the sections now run Account, Appearance,
+  Notifications, Filtered tags, Text size, Accessibility, Updates, Data, Feed
+  order, About.

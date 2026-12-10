@@ -350,22 +350,33 @@ object Updates {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,
             )
         }
-        val direct = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            clipData = android.content.ClipData.newRawUri(null, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            setPackage(installerPackage)
-            component = android.content.ComponentName(
-                installerPackage,
-                "com.android.packageinstaller.PackageInstallerActivity",
+        // The installer's own activity, reached by the action it was written for.
+        // The session path below installs without leaving its screen up, which is
+        // why the app dropped to the home screen instead of offering Open.
+        fun installerIntent(action: String): android.content.Intent =
+            android.content.Intent(action).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                clipData = android.content.ClipData.newRawUri(null, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                setPackage(installerPackage)
+                component = android.content.ComponentName(
+                    installerPackage,
+                    "com.android.packageinstaller.PackageInstallerActivity",
+                )
+            }
+
+        for (action in listOf(Intent.ACTION_INSTALL_PACKAGE, Intent.ACTION_VIEW)) {
+            val attempt = runCatching { context.startActivity(installerIntent(action)); true }
+            if (attempt.isSuccess) {
+                android.util.Log.i("Embr", "installer opened directly with $action")
+                return true
+            }
+            android.util.Log.w(
+                "Embr",
+                "installer refused $action: ${attempt.exceptionOrNull()?.message}",
             )
         }
-        if (runCatching { context.startActivity(direct); true }.getOrDefault(false)) {
-            android.util.Log.i("Embr", "installer activity opened directly")
-            return true
-        }
-        android.util.Log.w("Embr", "installer activity refused, trying a session")
 
         // 2. A package installer session. The confirmation arrives as a broadcast
         //    that InstallReceiver turns into the system dialog.

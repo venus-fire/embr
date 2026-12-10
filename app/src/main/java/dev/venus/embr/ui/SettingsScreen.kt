@@ -1,6 +1,10 @@
 package dev.venus.embr.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,203 +92,39 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            val settings = LocalSettings.current
             SectionTitle("Account")
             SettingRow(label = "Signed in as", value = session.userName.ifBlank { "unknown" })
             SettingRow(label = "Blog", value = session.blogName.ifBlank { "unknown" })
             SettingRow(label = "Access", value = "Read and write")
 
-            Spacer(Modifier.height(12.dp))
             SectionTitle("Appearance")
-            Text(
-                text = "Per-blog colors, Material You, and a custom palette",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onOpenTheme() }
                     .padding(vertical = 10.dp),
-            )
-
-            Spacer(Modifier.height(12.dp))
-            SectionTitle("Updates")
-            val settings = LocalSettings.current
-            if (settings != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "Check for updates",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Text(
-                            text = "Looks for a newer release on GitHub at launch and when you pull the dashboard.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = settings.updatesEnabled,
-                        onCheckedChange = { settings.updatesEnabled = it },
-                    )
-                }
-                var checkResult by remember { mutableStateOf<String?>(null) }
-                Text(
-                    text = if (UpdateState.checking) "Checking" else "Check now",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            scope.launch {
-                                UpdateState.check(settings, BuildConfig.VERSION_NAME)
-                                checkResult = UpdateState.release?.let {
-                                    "Version ${it.version} is available."
-                                } ?: "You are on the newest version."
-                            }
-                        }
-                        .padding(vertical = 10.dp),
-                )
-                val result = checkResult ?: UpdateState.release?.let {
-                    "Version ${it.version} is available."
-                }
-                if (result != null) {
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = result,
+                        text = "Theme",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = "Per-blog colors, Material You, and a custom palette",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                // A check that found something offers the install right here,
-                // instead of sending you back to the dashboard to find the card.
-                val available = UpdateState.release
-                if (available != null) {
-                    Spacer(Modifier.height(10.dp))
-                    Button(
-                        enabled = !UpdateState.installing,
-                        onClick = {
-                            scope.launch { UpdateState.downloadAndInstall(context) }
-                        },
-                    ) {
-                        Text(
-                            if (UpdateState.installing) {
-                                "Downloading"
-                            } else {
-                                "Install ${available.version}"
-                            },
-                        )
-                    }
-                    if (UpdateState.installing) {
-                        Spacer(Modifier.height(10.dp))
-                        if (UpdateState.progress >= 0f) {
-                            androidx.compose.material3.LinearProgressIndicator(
-                                progress = { UpdateState.progress },
-                                modifier = Modifier.fillMaxWidth().height(8.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.outlineVariant,
-                            )
-                        } else {
-                            // No content length from the server: show motion
-                            // rather than a bar stuck at zero.
-                            androidx.compose.material3.LinearProgressIndicator(
-                                modifier = Modifier.fillMaxWidth().height(8.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.outlineVariant,
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = if (UpdateState.progress >= 0f) {
-                                "${(UpdateState.progress * 100).toInt()}% downloaded"
-                            } else {
-                                "Downloading"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    val failure = UpdateState.message
-                    if (failure != null) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = failure,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            SectionTitle("Feed order")
-            Text(
-                text = "There is no setting for feed order because Tumblr does not offer one. " +
-                    "The dashboard endpoint returns posts in Tumblr's own order, which is " +
-                    "ranked, not strictly newest first, and it accepts no sort " +
-                    "parameter. Sorting in the app would only reorder the twenty posts already " +
-                    "fetched, so the feed would look chronological inside each page while the " +
-                    "pages themselves stayed ranked. That reads as broken, so it is not offered.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(Modifier.height(12.dp))
-            SectionTitle("Filtered tags")
-            if (settings != null) {
-                var newTag by remember { mutableStateOf("") }
-                val blocked = settings.blockedTags
-                Text(
-                    text = "Posts carrying any of these tags are hidden from every feed, " +
-                        "the dashboard, my blog and search results. Type a tag and press add.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedTextField(
-                        value = newTag,
-                        onValueChange = { newTag = it },
-                        singleLine = true,
-                        label = { Text("Tag") },
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(
-                        onClick = {
-                            settings.addBlockedTag(newTag)
-                            newTag = ""
-                        },
-                        enabled = newTag.isNotBlank(),
-                    ) { Text("Add") }
-                }
-                if (blocked.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    androidx.compose.foundation.layout.FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        blocked.sorted().forEach { tag ->
-                            Text(
-                                text = "#" + tag + "   x",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .clickable { settings.removeBlockedTag(tag) }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                            )
-                        }
-                    }
-                }
             }
 
-            Spacer(Modifier.height(12.dp))
             SectionTitle("Notifications")
             if (settings != null) {
                 var enabled by remember { mutableStateOf(settings.backgroundChecks) }
@@ -506,7 +346,59 @@ fun SettingsScreen(
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            SectionTitle("Filtered tags")
+            if (settings != null) {
+                var newTag by remember { mutableStateOf("") }
+                val blocked = settings.blockedTags
+                Text(
+                    text = "Posts carrying any of these tags are hidden from every feed, " +
+                        "the dashboard, my blog and search results. Type a tag and press add.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = newTag,
+                        onValueChange = { newTag = it },
+                        singleLine = true,
+                        label = { Text("Tag") },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(
+                        onClick = {
+                            settings.addBlockedTag(newTag)
+                            newTag = ""
+                        },
+                        enabled = newTag.isNotBlank(),
+                    ) { Text("Add") }
+                }
+                if (blocked.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        blocked.sorted().forEach { tag ->
+                            Text(
+                                text = "#" + tag + "   x",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .clickable { settings.removeBlockedTag(tag) }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
             SectionTitle("Text size")
             if (settings != null) {
                 Text(
@@ -530,7 +422,6 @@ fun SettingsScreen(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
             SectionTitle("Accessibility")
             if (settings != null) {
                 // Remembered in settings, so the slider keeps its place while
@@ -560,7 +451,116 @@ fun SettingsScreen(
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            SectionTitle("Updates")
+            if (settings != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Check for updates",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = "Looks for a newer release on GitHub at launch and when you pull the dashboard.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.updatesEnabled,
+                        onCheckedChange = { settings.updatesEnabled = it },
+                    )
+                }
+                var checkResult by remember { mutableStateOf<String?>(null) }
+                Text(
+                    text = if (UpdateState.checking) "Checking" else "Check now",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            scope.launch {
+                                UpdateState.check(settings, BuildConfig.VERSION_NAME)
+                                checkResult = UpdateState.release?.let {
+                                    "Version ${it.version} is available."
+                                } ?: "You are on the newest version."
+                            }
+                        }
+                        .padding(vertical = 10.dp),
+                )
+                val result = checkResult ?: UpdateState.release?.let {
+                    "Version ${it.version} is available."
+                }
+                if (result != null) {
+                    Text(
+                        text = result,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // A check that found something offers the install right here,
+                // instead of sending you back to the dashboard to find the card.
+                val available = UpdateState.release
+                if (available != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        enabled = !UpdateState.installing,
+                        onClick = {
+                            scope.launch { UpdateState.downloadAndInstall(context) }
+                        },
+                    ) {
+                        Text(
+                            if (UpdateState.installing) {
+                                "Downloading"
+                            } else {
+                                "Install ${available.version}"
+                            },
+                        )
+                    }
+                    if (UpdateState.installing) {
+                        Spacer(Modifier.height(10.dp))
+                        if (UpdateState.progress >= 0f) {
+                            androidx.compose.material3.LinearProgressIndicator(
+                                progress = { UpdateState.progress },
+                                modifier = Modifier.fillMaxWidth().height(8.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.outlineVariant,
+                            )
+                        } else {
+                            // No content length from the server: show motion
+                            // rather than a bar stuck at zero.
+                            androidx.compose.material3.LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth().height(8.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.outlineVariant,
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = if (UpdateState.progress >= 0f) {
+                                "${(UpdateState.progress * 100).toInt()}% downloaded"
+                            } else {
+                                "Downloading"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    val failure = UpdateState.message
+                    if (failure != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = failure,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+
             SectionTitle("Data")
             SettingRow(
                 label = "Cached posts",
@@ -585,7 +585,18 @@ fun SettingsScreen(
                     .padding(vertical = 10.dp),
             )
 
-            Spacer(Modifier.height(12.dp))
+            SectionTitle("Feed order")
+            Text(
+                text = "There is no setting for feed order because Tumblr does not offer one. " +
+                    "The dashboard endpoint returns posts in Tumblr's own order, which is " +
+                    "ranked, not strictly newest first, and it accepts no sort " +
+                    "parameter. Sorting in the app would only reorder the twenty posts already " +
+                    "fetched, so the feed would look chronological inside each page while the " +
+                    "pages themselves stayed ranked. That reads as broken, so it is not offered.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             SectionTitle("About")
             SettingRow(label = "Version", value = BuildConfig.VERSION_NAME)
             SettingRow(label = "App id", value = BuildConfig.APPLICATION_ID)
@@ -613,16 +624,24 @@ fun SettingsScreen(
 
 @Composable
 private fun SectionTitle(text: String) {
-    Column {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(4.dp))
+    Column(Modifier.fillMaxWidth().padding(top = 26.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(width = 3.dp, height = 16.dp)
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
     }
 }
 
