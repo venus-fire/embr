@@ -200,6 +200,9 @@ fun HomeScaffold(
             stack.add(destination)
             return
         }
+        // A tap during a jump would capture a half-finished frame and remember the
+        // wrong row, which is what made repeated taps land somewhere new each time.
+        if (FeedScroll.navigating) return
         val listState = stateFor(destination.key)
         val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 48
         scope.launch {
@@ -225,6 +228,9 @@ fun HomeScaffold(
                     crossFadeTo(listState, 0)
                 }
             } finally {
+                // A short tail so a second tap in the same gesture is ignored
+                // rather than measuring a list that is still settling.
+                kotlinx.coroutines.delay(220)
                 FeedScroll.navigating = false
             }
         }

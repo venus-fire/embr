@@ -125,10 +125,9 @@ object UpdateState {
                 val launched = Updates.install(context, file)
                 if (launched) {
                     message = "Preparing the install"
-                    // The system installer takes over the screen from here. The
-                    // app closes behind it, so the install lands on a cold start
-                    // rather than on a window that no longer matches its code.
-                    Updates.closeBehindInstaller(context)
+                    // The app stays where it is behind the installer. Sending it to
+                    // the background here made the installer's Open button resume a
+                    // task Android had already dropped.
                 } else if (android.os.Build.VERSION.SDK_INT >= 26 &&
                     !context.packageManager.canRequestPackageInstalls()
                 ) {

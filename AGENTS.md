@@ -1015,3 +1015,11 @@ Findings from a read-only audit, all closed:
   measured, because a row above that has not laid out yet clamps an offset asked
   for in the same call.
 - The tab button records and returns to the same anchor.
+
+### 0.30.4
+
+- The updater no longer sends the app to the background after starting the install.
+  That backgrounding was the reason the installer's Open button resumed nothing.
+- A tab tap during a jump is ignored, and the busy flag is held for 220 ms after
+  the fade. Taps in the middle of a jump captured a half-finished frame and saved
+  the wrong anchor, which made repeated taps land somewhere new each time.
