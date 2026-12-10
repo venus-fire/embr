@@ -90,6 +90,19 @@ is free to skip or delay the checks.
   separate from the OAuth token the rest of the app uses, and the page shows its
   login form the first time.
 
+## Limits worth knowing
+
+Two things the app cannot show, both because Tumblr does not send them.
+
+- **A reblog has no timestamp of its own.** The chain behind a post carries the
+  blog, the text and whether it is the root, but no time for each generation. Only
+  the post's own date appears, at the top of its detail view.
+- **Unread messages come from the page, not from an API.** Tumblr exposes no
+  messaging endpoint: requests for conversation data answer `401` to the app's
+  OAuth token and to its web cookies alike. The count is therefore read by asking
+  the messenger page, which is why it depends on that page being signed in and
+  why messages are checked less often than activity.
+
 ## Permissions
 
 | Permission | Why |
