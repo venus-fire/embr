@@ -951,3 +951,10 @@ A build counts as good when `assembleDebug` exits 0 and
   until the launcher is used. It now calls `moveTaskToBack(true)`, so the screen is
   still given up but the task survives and Open resumes the app. MainActivity is
   `singleTop` so a relaunch reuses it rather than stacking a second copy.
+
+### 0.29.2
+
+- Restore retries while the feed fills in. If the saved post is not among the rows
+  yet, the list lands on the saved row number provisionally and jumps to the post
+  as soon as the resolver finds it. Recording is held back until the restore
+  settles, so a provisional landing cannot overwrite the saved post.

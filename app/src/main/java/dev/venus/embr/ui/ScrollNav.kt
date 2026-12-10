@@ -101,7 +101,7 @@ fun RememberPosition(
     val savedKey = androidx.compose.runtime.remember(key, listState) {
         dev.venus.embr.data.AppCache.topKeys[key]
     }
-    val restored = androidx.compose.runtime.remember(key, listState) {
+    val settled = androidx.compose.runtime.remember(key, listState) {
         androidx.compose.runtime.mutableStateOf(false)
     }
 
@@ -113,18 +113,30 @@ fun RememberPosition(
         onDispose { dev.venus.embr.data.AppCache.resolvers.remove(key) }
     }
 
+    // Restoring is retried while the feed is still filling in. The saved post may
+    // not be among the rows yet, either because the cache was written a moment
+    // before the last page arrived or because a page is still on its way, and
+    // landing on the right post later beats landing on a row number now.
     androidx.compose.runtime.LaunchedEffect(key, itemCount) {
-        if (!restored.value && itemCount > 0) {
-            val byKey = savedKey?.let { wanted ->
-                (0 until itemCount).firstOrNull { itemKeyAt?.invoke(it) == wanted }
-                    ?.plus(headerCount)
-            }
-            val index = byKey ?: saved?.first?.takeIf { it > 0 && it < itemCount + headerCount }
-            if (index != null) {
-                listState.scrollToItem(index, saved?.second ?: 0)
-                android.util.Log.i("Embr", "restored $key to row $index offset ${saved?.second}")
-            }
-            restored.value = true
+        if (itemCount <= 0) return@LaunchedEffect
+        if (settled.value && byKeyFound(listState, savedKey, itemCount, headerCount, itemKeyAt)) {
+            return@LaunchedEffect
+        }
+        val byKey = savedKey?.let { wanted ->
+            (0 until itemCount).firstOrNull { itemKeyAt?.invoke(it) == wanted }
+                ?.plus(headerCount)
+        }
+        if (byKey != null) {
+            listState.scrollToItem(byKey, saved?.second ?: 0)
+            settled.value = true
+            android.util.Log.i("Embr", "restored $key to row $byKey by post id")
+        } else if (saved != null && saved.first > 0) {
+            // A provisional landing from the row number, corrected above as soon
+            // as the post turns up.
+            listState.scrollToItem(saved.first, saved.second)
+            android.util.Log.i("Embr", "restored $key to row ${saved.first} while waiting")
+        } else {
+            settled.value = true
         }
     }
 
@@ -135,7 +147,9 @@ fun RememberPosition(
             val row = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
             Triple(index, offset, row?.key as? String)
         }.collect { (index, offset, id) ->
-            if (restored.value) {
+            // Recording waits until the restore has found its row, so a provisional
+            // landing cannot overwrite the saved post.
+            if (settled.value || savedKey == null) {
                 val position = index to offset
                 if (dev.venus.embr.data.AppCache.positions[key] != position) {
                     dev.venus.embr.data.AppCache.positions[key] = position
@@ -152,6 +166,20 @@ fun RememberPosition(
  * Fades the feed while it jumps. Scrolling hundreds of rows is slow whatever the
  * animation curve, so the move is a crossfade instead: out, move, back in.
  */
+/** True when the row at the top of the list is the post that was saved. */
+private fun byKeyFound(
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    savedKey: String?,
+    itemCount: Int,
+    headerCount: Int,
+    itemKeyAt: ((Int) -> String?)?,
+): Boolean {
+    if (savedKey == null) return true
+    val top = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String
+    if (top == savedKey) return true
+    return (0 until itemCount).none { itemKeyAt?.invoke(it) == savedKey }
+}
+
 object FeedFade {
     val state = androidx.compose.runtime.mutableStateOf(1f)
     var alpha: Float
