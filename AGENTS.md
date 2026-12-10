@@ -991,3 +991,16 @@ Findings from a read-only audit, all closed:
 - The installer is resolved by package name, then by the system-app flag, and the
   resolved packages are logged. If `ACTION_VIEW` is refused, a second attempt uses
   `ACTION_INSTALL_PACKAGE`, which some installers still answer.
+
+### 0.30.2
+
+- The installer was never going to open from an APK intent on this phone. A device
+  query showed the only handlers for `ACTION_VIEW` with the APK type are
+  `com.apk.editor` and Termux; `com.google.android.packageinstaller` answers
+  neither that action nor `ACTION_INSTALL_PACKAGE` to a query, so the old code was
+  handing the file to an APK editor.
+- `Updates.install` now uses a `PackageInstaller` session: create, stream the APK
+  in, commit with a `PendingIntent` to `InstallReceiver`. The system shows its own
+  confirmation, which is the only way a sideloaded app may install. A failure falls
+  back to `ACTION_INSTALL_PACKAGE` addressed to the installer package by name.
+- The install notification uses the same addressed intent.

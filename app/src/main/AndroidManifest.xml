@@ -28,6 +28,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Embr">
 
+        <receiver
+            android:name=".data.InstallReceiver"
+            android:exported="false" />
+
         <service
             android:name=".data.CheckService"
             android:exported="false"
