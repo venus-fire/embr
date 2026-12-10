@@ -21,6 +21,30 @@ import kotlin.coroutines.resume
 object HeadlessMessenger {
 
     /**
+     * A one-line report of what the headless page actually saw, for working out
+     * why a count is missing.
+     */
+    suspend fun diagnose(context: Context): String {
+        val jar = runCatching {
+            android.webkit.CookieManager.getInstance()
+                .getCookie("https://www.tumblr.com").orEmpty()
+        }.getOrNull().orEmpty()
+        val names = jar.split("; ").filter { it.isNotBlank() }
+            .map { it.substringBefore("=") }
+        val raw = inspect(context, 30_000) ?: "no answer from the page"
+        val title = Regex("\\\"title\\\":\\\"(.*?)\\\"").find(raw)?.groupValues?.getOrNull(1)
+        val head = Regex("\\\"head\\\":\\\"(.*?)\\\"").find(raw)?.groupValues?.getOrNull(1)
+        return buildString {
+            append("cookies: ")
+            append(if (names.isEmpty()) "none" else names.joinToString(","))
+            append(" | title: ")
+            append(title ?: "?")
+            append(" | text: ")
+            append(head?.take(90) ?: "-")
+        }
+    }
+
+    /**
      * Unread conversations, or null when the page could not tell us. Null covers
      * "not signed in", "no badge on screen" and "took too long" alike, because a
      * background check must never invent a notification.
@@ -96,6 +120,10 @@ object HeadlessMessenger {
     private fun build(context: Context): WebView = WebView(context).apply {
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
+        // The app's own WebView sets this; without it a page that reads its
+        // session from an embedded frame stays logged out.
+        android.webkit.CookieManager.getInstance()
+            .setAcceptThirdPartyCookies(this, true)
         settings.userAgentString =
             "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"

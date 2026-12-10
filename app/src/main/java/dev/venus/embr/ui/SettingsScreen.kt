@@ -279,15 +279,20 @@ fun SettingsScreen(
                     onClick = {
                         probing = true
                         scope.launch {
-                            val count = kotlinx.coroutines.withContext(
+                            val (count, report) = kotlinx.coroutines.withContext(
                                 kotlinx.coroutines.Dispatchers.IO,
                             ) {
-                                dev.venus.embr.data.HeadlessMessenger.unreadCount(context)
+                                val c = dev.venus.embr.data.HeadlessMessenger.unreadCount(context)
+                                val r = if (c == null) {
+                                    dev.venus.embr.data.HeadlessMessenger.diagnose(context)
+                                } else {
+                                    ""
+                                }
+                                c to r
                             }
                             probeResult = when {
                                 count != null -> "The messenger reports $count unread."
-                                else -> "No count could be read. If the Messages tab shows " +
-                                    "Tumblr's login form, sign in there once."
+                                else -> "No count. $report"
                             }
                             probing = false
                         }
