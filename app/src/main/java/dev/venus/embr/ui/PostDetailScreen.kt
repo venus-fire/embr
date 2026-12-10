@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -397,13 +398,14 @@ fun PostDetailScreen(
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
+                                modifier = Modifier.size(34.dp),
                             )
                         }
                         ReblogButton(
                             actions = actions,
                             post = post,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            iconSize = 24.dp,
+                            iconSize = 34.dp,
                         )
                     }
                     if (isMine) {

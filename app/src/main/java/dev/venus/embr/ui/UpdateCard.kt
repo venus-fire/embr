@@ -84,58 +84,56 @@ fun UpdateCard(
             }
 
             Spacer(Modifier.height(10.dp))
-            // FlowRow, not Row: on a narrow phone the three controls used to be
-            // squeezed until "Stop updates" wrapped one letter per line.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (UpdateState.installing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.height(20.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = "Downloading",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
+            if (UpdateState.installing) {
+                // One line of status, a bar with a visible track, then the two
+                // text buttons. It used to share a wrapping row with the Install
+                // button and the bar ended up squeezed beside it.
+                val percent = if (UpdateState.progress >= 0f) {
+                    (UpdateState.progress * 100).toInt()
                 } else {
+                    null
+                }
+                Text(
+                    text = if (percent != null) "Downloading $percent%" else "Downloading",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(6.dp))
+                if (percent != null) {
+                    LinearProgressIndicator(
+                        progress = { UpdateState.progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = { UpdateState.skip(settings) },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    ) { Text("Skip this one", maxLines = 1) }
+                    TextButton(
+                        onClick = { UpdateState.stopAsking(settings) },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    ) { Text("Stop updates", maxLines = 1) }
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         scope.launch { UpdateState.downloadAndInstall(context) }
-                    }) {
-                        Text("Install")
-                    }
+                    }) { Text("Install") }
+                    TextButton(
+                        onClick = { UpdateState.skip(settings) },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    ) { Text("Skip this one", maxLines = 1) }
+                    TextButton(
+                        onClick = { UpdateState.stopAsking(settings) },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    ) { Text("Stop updates", maxLines = 1) }
                 }
-                TextButton(
-                    onClick = { UpdateState.skip(settings) },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                ) {
-                    Text("Skip this one", maxLines = 1)
-                }
-                TextButton(
-                    onClick = { UpdateState.stopAsking(settings) },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                ) {
-                    Text("Stop updates", maxLines = 1)
-                }
-            }
-            if (UpdateState.installing && UpdateState.progress >= 0f) {
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(
-                    progress = { UpdateState.progress },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "${(UpdateState.progress * 100).toInt()}% of the download",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }

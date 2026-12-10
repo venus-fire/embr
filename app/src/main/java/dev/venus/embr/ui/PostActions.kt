@@ -439,7 +439,7 @@ fun ReblogButton(
     actions: PostActions,
     post: TumblrPost,
     tint: Color,
-    iconSize: Dp = 20.dp,
+    iconSize: Dp = 34.dp,
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) }
     var sizePx by remember { mutableStateOf(IntSize.Zero) }

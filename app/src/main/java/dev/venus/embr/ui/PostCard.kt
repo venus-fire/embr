@@ -286,7 +286,7 @@ fun PostCard(
                                 imageVector = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                                 contentDescription = if (liked) "Unlike" else "Like",
                                 tint = if (liked) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(34.dp),
                             )
                         }
                     }
@@ -302,7 +302,7 @@ fun PostCard(
                                 imageVector = Icons.Filled.Repeat,
                                 contentDescription = "Reblog",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(34.dp),
                             )
                         }
                     }

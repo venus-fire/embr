@@ -176,7 +176,7 @@ fun SettingsScreen(
                             progress = { UpdateState.progress },
                             modifier = Modifier.fillMaxWidth(),
                             color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            trackColor = MaterialTheme.colorScheme.outlineVariant,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
