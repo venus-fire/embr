@@ -218,34 +218,6 @@ fun DashboardScreen(
                                 color = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.weight(1f),
                             )
-                            // The account's own picture, next to the gear. The
-                            // letter sits underneath, so a picture that never
-                            // loads still leaves something in its place.
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .border(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.surfaceVariant,
-                                        CircleShape,
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = session.blogName.take(1).uppercase(),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                AsyncImage(
-                                    model = "https://api.tumblr.com/v2/blog/" +
-                                        "${'$'}{session.blogName}/avatar/128",
-                                    contentDescription = "Your blog's picture",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.matchParentSize(),
-                                )
-                            }
                             IconButton(onClick = { openSettings() }) {
                                 Icon(
                                     imageVector = Icons.Filled.Settings,

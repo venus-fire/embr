@@ -592,3 +592,10 @@ A build counts as good when `assembleDebug` exits 0 and
   `totalItemsCount`, not of `notes.size`: the header rows are items in the same
   `LazyColumn`, so counting notes alone fired late. The Load more button stays as
   the fallback.
+
+### 0.19.0
+
+- The avatar moved out of the dashboard header and into each card: `BlogAvatar`
+  in `PostCard.kt`, 26 dp circle next to the posting blog's name, loading
+  `https://api.tumblr.com/v2/blog/<blog>/avatar/64` with the blog's initial
+  underneath as the fallback.

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -135,13 +137,21 @@ fun PostCard(
             Column(Modifier.padding(start = 12.dp, top = 14.dp, end = 14.dp, bottom = 14.dp)) {
                 if (showBlog && post.blogName.isNotBlank()) {
                     val openBlog = LocalOpenBlog.current
-                    Text(
-                        text = post.blogName,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = accent,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable { openBlog(post.blogName) },
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = post.blogName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = accent,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { openBlog(post.blogName) },
+                        )
+                        BlogAvatar(blog = post.blogName)
+                    }
                     Spacer(Modifier.height(4.dp))
                 }
 
@@ -305,6 +315,33 @@ fun PostCard(
  * inside a reblog's HTML. Emoji spans are filtered out, because Tumblr serves
  * custom emoji as small images and they would render as post images.
  */
+/**
+ * The posting blog's picture, in the top right of its card. The letter sits
+ * underneath, so a blog whose avatar does not load still shows something.
+ */
+@Composable
+internal fun BlogAvatar(blog: String, size: androidx.compose.ui.unit.Dp = 26.dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = blog.take(1).uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AsyncImage(
+            model = "https://api.tumblr.com/v2/blog/" + blog + "/avatar/64",
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
+        )
+    }
+}
+
 /** The address of a link post, tappable, with the scheme trimmed for reading. */
 @Composable
 internal fun LinkLine(url: String, accent: Color) {
