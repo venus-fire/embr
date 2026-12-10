@@ -53,6 +53,18 @@ class AppSettings(context: Context) {
         }
 
     /**
+     * Whether the checks start again after the phone reboots. WorkManager jobs and
+     * a foreground service both end with a restart, and without this the app has
+     * to be opened before anything is checked again.
+     */
+    var startAtBoot: Boolean
+        get() = startAtBootState.value
+        set(value) {
+            startAtBootState.value = value
+            prefs.edit().putBoolean(KEY_START_AT_BOOT, value).apply()
+        }
+
+    /**
      * Tags hidden from every feed. Compared without case; a post carrying any of
      * them is dropped before it reaches the list.
      */
@@ -158,6 +170,8 @@ class AppSettings(context: Context) {
     private val blockedTagsState = mutableStateOf(
         prefs.getStringSet(KEY_BLOCKED_TAGS, emptySet()).orEmpty().toSet(),
     )
+
+    private val startAtBootState = mutableStateOf(prefs.getBoolean(KEY_START_AT_BOOT, false))
 
     private val backgroundChecksState = mutableStateOf(prefs.getBoolean(KEY_BACKGROUND, false))
     // Compose only re-runs a composable when state it read changes, so these two
@@ -267,6 +281,7 @@ class AppSettings(context: Context) {
         private const val KEY_FONT_SCALE = "font_scale"
         private const val KEY_DOUBLE_TAP = "double_tap_window_ms"
 private const val KEY_BLOCKED_TAGS = "blocked_tags"
+private const val KEY_START_AT_BOOT = "start_at_boot"
         const val KEY_PER_BLOG = "per_blog_colors"
         const val KEY_MATERIAL_YOU = "material_you"
         const val KEY_CUSTOM = "custom_palette"

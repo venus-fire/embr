@@ -1085,3 +1085,11 @@ Findings from a read-only audit, all closed:
 - `InstallReturnReceiver` posts "Embr is updated, tap to open" about forty seconds
   after the handoff, on both the direct and session paths, because Android does not
   reliably leave the installer's Open button for self-updates.
+
+### 0.31.6
+
+- Settings > Notifications has "Start checks after a reboot", backed by
+  `AppSettings.startAtBoot`. `BootReceiver` answers `BOOT_COMPLETED` and
+  `QUICKBOOT_POWERON`, reschedules `ActivityWorker` and, when continuous checks are
+  on, asks for `CheckService`; a refusal from Android 14's boot restrictions is
+  logged and the timer still runs. Adds the `RECEIVE_BOOT_COMPLETED` permission.

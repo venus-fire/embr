@@ -205,6 +205,34 @@ fun SettingsScreen(
                         },
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Start checks after a reboot",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = "A restart ends the timer and the background service. " +
+                                "With this on, both start again without opening Embr first.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.startAtBoot,
+                        onCheckedChange = { wanted ->
+                            settings.startAtBoot = wanted
+                            dev.venus.embr.data.CheckService.sync(context)
+                            dev.venus.embr.data.ActivityWorker.sync(context)
+                        },
+                        enabled = settings.backgroundChecks,
+                    )
+                }
+
                 Text(
                     text = "Check every",
                     style = MaterialTheme.typography.bodyMedium,
