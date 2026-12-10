@@ -85,6 +85,8 @@ fun RememberPosition(
     key: String,
     listState: androidx.compose.foundation.lazy.LazyListState,
     itemCount: Int,
+    /** Rows in front of the posts: a header, an update card. */
+    headerCount: Int = 0,
     itemKeyAt: ((Int) -> String?)? = null,
 ) {
     val saved = androidx.compose.runtime.remember(key, listState) {
@@ -106,8 +108,10 @@ fun RememberPosition(
 
     androidx.compose.runtime.LaunchedEffect(key, itemCount) {
         if (!restored.value && itemCount > 0) {
+            // itemKeyAt counts posts; the list counts every row, header included.
             val byKey = savedKey?.let { wanted ->
                 (0 until itemCount).firstOrNull { itemKeyAt?.invoke(it) == wanted }
+                    ?.plus(headerCount)
             }
             val index = byKey ?: saved?.first?.takeIf { it > 0 && it < itemCount }
             if (index != null) {
@@ -128,7 +132,9 @@ fun RememberPosition(
                 if (dev.venus.embr.data.AppCache.positions[key] != position) {
                     dev.venus.embr.data.AppCache.positions[key] = position
                 }
-                val id = itemKeyAt?.invoke(middle.index)
+                // The row's own key is the post id, so a header row cannot shift
+                // the identity the way an index offset did.
+                val id = (middle.key as? String) ?: itemKeyAt?.invoke(middle.index - headerCount)
                 if (id != null && dev.venus.embr.data.AppCache.topKeys[key] != id) {
                     dev.venus.embr.data.AppCache.topKeys[key] = id
                 }
@@ -154,10 +160,15 @@ object FeedFade {
 internal suspend fun crossFadeTo(
     listState: androidx.compose.foundation.lazy.LazyListState,
     index: Int,
-    fade: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>? = null,
 ) {
-    val fader = fade ?: androidx.compose.animation.core.Animatable(1f)
-    fader.animateTo(0f, androidx.compose.animation.core.tween(130))
+    // The fade has to drive the feed's alpha frame by frame. Animating a value
+    // that nothing draws and then snapping the alpha is a jumpcut, which is what
+    // the first version did.
+    androidx.compose.animation.core.animate(
+        1f,
+        0f,
+        animationSpec = androidx.compose.animation.core.tween(170),
+    ) { value, _ -> FeedFade.alpha = value }
     FeedFade.alpha = 0f
     val target = index.coerceAtLeast(0)
     listState.scrollToItem(target)
@@ -172,9 +183,13 @@ internal suspend fun crossFadeTo(
             if (delta != 0) listState.scrollBy(delta.toFloat())
         }
     }
-    kotlinx.coroutines.delay(30)
+    kotlinx.coroutines.delay(16)
+    androidx.compose.animation.core.animate(
+        0f,
+        1f,
+        animationSpec = androidx.compose.animation.core.tween(220),
+    ) { value, _ -> FeedFade.alpha = value }
     FeedFade.alpha = 1f
-    fader.snapTo(1f)
 }
 
 /** The row nearest the middle of the viewport. */
@@ -211,9 +226,21 @@ internal suspend fun centerOn(
     }
     // The row is now at the top; shift so it sits in the middle. Its height is
     // only known once it has been laid out, which the scroll above guaranteed.
-    val info = listState.layoutInfo
-    val row = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
-    val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
-    val delta = (row.offset + row.size / 2) - center
-    if (delta != 0) listState.scrollBy(delta.toFloat())
+    suspend fun reelIn() {
+        val info = listState.layoutInfo
+        val row = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+        val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+        val delta = (row.offset + row.size / 2) - center
+        if (delta != 0 && !listState.isScrollInProgress) listState.scrollBy(delta.toFloat())
+    }
+    reelIn()
+    if (!animate) {
+        // Pictures above the restored row finish loading shortly after, which
+        // changes its height and pushes it off centre. Reel it back twice while
+        // the reader is still settling.
+        kotlinx.coroutines.delay(400)
+        reelIn()
+        kotlinx.coroutines.delay(700)
+        reelIn()
+    }
 }

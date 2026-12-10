@@ -101,16 +101,6 @@ fun TimelineScreen(
 
     LaunchedEffect(blog) { cache.load(listOf(blog), session) }
 
-    // Remember where the reader is, keyed by the destination so My blog and a
-    // blog opened from a card keep separate places.
-    RememberPosition(
-        positionKey,
-        listState,
-        (state as? FeedState.Ready)?.posts?.size ?: 0,
-    ) { index ->
-        (state as? FeedState.Ready)?.posts?.getOrNull(index)?.idString?.ifEmpty { null }
-    }
-
     // Switching blogs from the title menu must not leave the reader halfway down
     // a different blog's timeline. This has to remember the blog it last saw:
     // the effect also runs on the first composition after a tab switch, and a
@@ -136,6 +126,12 @@ fun TimelineScreen(
         if (blocked.isEmpty()) readyPosts else readyPosts.filter { post ->
             post.tags.none { tag -> blocked.any { it.equals(tag, ignoreCase = true) } }
         }
+    }
+
+    // Remember where the reader is, keyed by the destination so My blog and a
+    // blog opened from a card keep separate places.
+    RememberPosition(positionKey, listState, visiblePosts.size, headerCount = 1) { index ->
+        visiblePosts.getOrNull(index)?.idString?.ifEmpty { null }
     }
 
     LaunchedEffect(blog, staleMark) {

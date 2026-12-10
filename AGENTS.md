@@ -883,3 +883,13 @@ A build counts as good when `assembleDebug` exits 0 and
   moves, centres the row and fades back in. `FeedFade.alpha` is applied to the
   feed's `graphicsLayer`, because animating hundreds of rows stays janky however
   the curve is set.
+
+### 0.28.3
+
+- The saved row was wrong by the header: the feed's list has an update card and a
+  header in front of the posts, so list index N is post N-1 or N-2. Identity is
+  now read from the row's own `key` (the post id), and `RememberPosition` takes
+  `headerCount` to turn a post index back into a list row.
+- The fade is real now: `animate(1f, 0f, tween(170)) { alpha = it }` drives
+  `FeedFade.alpha` frame by frame. The first version animated a value nothing
+  drew and snapped the alpha at the end, which is a jumpcut.
