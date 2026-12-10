@@ -172,7 +172,7 @@ fun ActivityScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = error ?: "Nothing has happened on your posts yet.",
+                    text = error ?: "Likes, replies and reblogs on your posts show up here.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

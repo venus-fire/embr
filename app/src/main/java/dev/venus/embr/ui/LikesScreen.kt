@@ -158,7 +158,8 @@ fun LikesScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = error ?: "Posts you like will collect here.",
+                        text = error ?: "Posts you like collect here, whether you liked them in Embr or in the " +
+                        "Tumblr app.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

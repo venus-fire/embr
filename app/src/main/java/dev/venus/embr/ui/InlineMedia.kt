@@ -121,9 +121,9 @@ suspend fun saveToDownloads(
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(collection, values)
-                ?: throw IOException("could not create the download entry")
+                ?: throw IOException("the phone would not create the file")
             resolver.openOutputStream(uri)?.use { out -> body.byteStream().copyTo(out) }
-                ?: throw IOException("could not open the download entry")
+                ?: throw IOException("the phone would not open the file")
             values.clear()
             values.put(MediaStore.Downloads.IS_PENDING, 0)
             resolver.update(uri, values, null, null)

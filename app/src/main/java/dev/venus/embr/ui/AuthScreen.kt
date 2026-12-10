@@ -63,8 +63,8 @@ fun SignInScreen(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "Signing in lets Embr read your dashboard and act as your blog. " +
-                "Tumblr handles the login itself, inside this screen.",
+            text = "Signing in lets Embr read your dashboard and act as your blog. The login " +
+                "form belongs to Tumblr, and your password never reaches Embr.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -134,7 +134,7 @@ fun AuthScreen(
                 onCallback = { url ->
                     val verifier = Uri.parse(url).getQueryParameter("oauth_verifier")
                     if (verifier.isNullOrBlank()) {
-                        stage = AuthStage.Failed("Tumblr returned no verifier: $url")
+                        stage = AuthStage.Failed("Tumblr did not send the sign-in result back. Try again.")
                     } else {
                         exchange(verifier)
                     }

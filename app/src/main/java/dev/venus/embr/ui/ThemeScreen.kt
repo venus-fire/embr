@@ -93,8 +93,8 @@ fun ThemeScreen(
             ToggleRow(
                 title = "Material You",
                 detail = if (materialYouAvailable) {
-                    "Uses the palette Android generates from your wallpaper. Overrides the " +
-                        "colors below."
+                    "Uses the colors Android builds from your wallpaper. Overrides the palette " +
+                        "below."
                 } else {
                     "Needs Android 12 or newer; this phone is on Android " +
                         Build.VERSION.RELEASE + "."
@@ -108,10 +108,10 @@ fun ThemeScreen(
             Label("Custom palette")
             Text(
                 text = if (settings.materialYou) {
-                    "Material You is on, so these are not in use. Turn it off to use them."
+                    "Material You is on, so the palette below is not in use."
                 } else {
-                    "Every color the app draws comes from this list. Tap one to open the " +
-                        "picker or type a hex code."
+                    "Every color the app draws comes from this list. Tap a color to pick one or " +
+                        "type a hex code."
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

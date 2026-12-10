@@ -142,7 +142,7 @@ fun FollowingScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = error ?: "",
+                    text = error ?: "Blogs you follow show up here.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

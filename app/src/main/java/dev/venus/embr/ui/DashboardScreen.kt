@@ -161,7 +161,7 @@ fun DashboardScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = error ?: "Tumblr returned no posts. Follow a few blogs and try again.",
+                    text = error ?: "No posts came back. Follow a few blogs and try again.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

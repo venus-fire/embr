@@ -186,7 +186,7 @@ fun ColorPickerDialog(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Six digits, no alpha. Embr never draws a translucent surface.",
+                    text = "Six digits, no alpha. Embr only draws solid colors.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

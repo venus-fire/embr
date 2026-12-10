@@ -76,12 +76,12 @@ fun SettingsScreen(
             SectionTitle("Account")
             SettingRow(label = "Signed in as", value = session.userName.ifBlank { "unknown" })
             SettingRow(label = "Blog", value = session.blogName.ifBlank { "unknown" })
-            SettingRow(label = "Access", value = "read and write, OAuth 1.0a")
+            SettingRow(label = "Access", value = "Read and write")
 
             Spacer(Modifier.height(12.dp))
             SectionTitle("Appearance")
             Text(
-                text = "Colors, per-blog accents, Material You",
+                text = "Per-blog colors, Material You, and a custom palette",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier
@@ -132,8 +132,8 @@ fun SettingsScreen(
                     .padding(vertical = 10.dp),
             )
             Text(
-                text = "Removes the saved token from this phone. The Tumblr app record keeps " +
-                    "its access until you revoke it at tumblr.com/oauth/apps.",
+                text = "Removes the saved token from this phone. Tumblr still lists Embr as an " +
+                    "allowed app until you revoke it at tumblr.com/oauth/apps.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

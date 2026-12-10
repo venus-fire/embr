@@ -213,8 +213,8 @@ private fun ReblogDialog(actions: PostActions) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Tumblr's public API has no comment form of its own, so a comment " +
-                        "here is the caption of your reblog. Typing nothing reblogs it as is.",
+                    text = "Tumblr has no comment API, so this becomes the caption of your reblog. " +
+                        "Leave it empty to reblog without one.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -278,7 +278,7 @@ fun ReblogButton(
     ) {
         Icon(
             imageVector = Icons.Filled.Repeat,
-            contentDescription = "Reblog. Hold to choose a blog.",
+            contentDescription = "Reblog. Hold to pick a blog.",
             tint = tint,
             modifier = Modifier.size(iconSize),
         )
