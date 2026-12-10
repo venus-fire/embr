@@ -162,8 +162,9 @@ published there. Authorize your Tumblr account once, inside the app.
 
 ## Bugs and feature requests
 
-Bugs and feature requests go to the [issue tracker](https://github.com/venus-fire/embr/issues). One issue per
-thing keeps them findable and keeps a fix attached to a single report.
+Bugs and feature requests go to the
+[issue tracker](https://github.com/venus-fire/embr/issues). One issue per thing
+keeps them findable and keeps a fix attached to a single report.
 
 For a bug, say what you did, what you expected and what happened instead, and add
 the Embr version from Settings > About, the Android version and the phone model.
