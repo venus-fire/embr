@@ -11,8 +11,8 @@ short on purpose.
 ## What it does
 
 - **Dashboard** with infinite scroll, per-blog colors and pull to refresh. The
-  navigation bar hides while you scroll down and returns when you scroll up, and
-  comes back whenever you change tab or leave a post.
+  title tells you how many posts are loaded. The navigation bar hides while you
+  scroll down and returns when you scroll up.
 - **Any blog**, opened from a post, a reblog author, an activity row, the
   following list, or the messenger. Each one carries a Follow button that knows
   whether you already follow it.
@@ -20,7 +20,13 @@ short on purpose.
   post.
 - **Likes** and **Following**, so your own history is one tap from your blog.
 - **Activity**, which is the real notification feed: likes, replies, reblogs,
-  follows, mentions, asks, poll results and milestones.
+  follows, mentions, asks, poll results and milestones. New items carry a dot,
+  opening one clears it, and Clear new in the header clears the rest.
+- **Search** in two modes. This feed filters the posts already loaded by blog,
+  title, text and tags without a request. All of Tumblr asks for the newest posts
+  carrying a tag.
+- **Filtered tags** in Settings hide any post carrying a tag you name, across the
+  dashboard, your blog and search results.
 - **Like and reblog** from any card. Double tapping a post likes it, with the
   double-tap window adjustable in Settings. Holding the reblog button offers a
   list of your blogs: the first sits under your finger, slide onto another and
@@ -39,19 +45,24 @@ short on purpose.
   storage permission is needed.
 - **Image viewer**: tap any picture for full screen, pinch or double tap to zoom,
   pan to the edges, swipe sideways through the rest of the post, swipe down to
-  close.
+  close. Tapping a profile photo opens it the same way.
+- **Your place is kept**: each feed remembers the post you were reading and the
+  pixels into it, restores on a cold start, and the tab button jumps to the top
+  and back to where you were. Loading more posts, refreshing, and updating the
+  app do not lose it.
 - **Your history is remembered**: posts you liked, here or anywhere else, show a
   filled heart, and posts you reblogged say which blog they went to.
 - **Offline and instant**: feeds, notes and blog colors are cached to disk, so
   opening the app paints the last thing you were reading before any request is
-  made.
+  made. Pictures are cached too, and you can cap how much space they take.
 - **Notifications** for your activity feed and for unread messages, with a tap
   that opens the thing it was about. See [Background checks](#background-checks).
 - **Updates itself**: on launch, and whenever you pull the dashboard, it checks
   GitHub for a newer release and offers it as a card with a progress bar while it
-  downloads. Install, skip that version, or stop the checks. Nothing is installed
-  without the system's own confirmation, and Settings > Check now offers the same
-  install.
+  downloads. Install, skip that version, or stop the checks. A download is refused
+  unless it is signed by the same key as the installed app, every install goes
+  through the system's own confirmation, and a notification brings the app back
+  afterwards.
 - **Appearance**: per-blog accents on or off, Material You, a six-role color
   palette you can edit with a picker or a hex code, and a text size setting that
   scales the whole app.
@@ -67,12 +78,19 @@ notification, so the two modes are:
 - **Background checks** on its own: a job every 15, 30, 60 or 120 minutes. Android
   decides the exact moment and may delay it to save power.
 - **Continuous checks** as well: a permanent notification stays in the shade and
-  the interval can be as short as one minute.
+  the interval can be as short as one minute. The notification names the interval
+  in force and updates the moment you change it.
+
+Frequent checks cost battery, and continuous checks cost more, because the phone is
+woken to reach Tumblr and a service runs the whole time. Settings says so where the
+controls are.
+
+A reboot ends both the timer and the service. The Start checks after a reboot
+switch puts them back without opening the app first.
 
 Messages are read by asking the messenger page in the WebView the app already
-keeps open, because Tumblr has no messaging endpoint the app can call. That means
-message notifications only work after you sign in on the Messages tab once, and
-only while that page keeps its session. Activity notifications work regardless.
+keeps open, because Tumblr has no messaging endpoint the app can call. Activity
+notifications work on their own.
 
 Granting the battery exemption from Settings is worth doing: without it Android
 is free to skip or delay the checks.
@@ -86,22 +104,33 @@ is free to skip or delay the checks.
   would only make each page look chronological while the pages stayed ranked,
   which reads as broken, so there is no switch for it.
 - **No messaging API exists.** The Messages tab loads Tumblr's own web messenger
-  in a WebView, and it needs a sign-in of its own: Tumblr's web session is
-  separate from the OAuth token the rest of the app uses, and the page shows its
-  login form the first time.
+  in a WebView. It shares the session the sign-in left behind, so it opens signed
+  in and does not ask again.
 
 ## Limits worth knowing
 
-Two things the app cannot show, both because Tumblr does not send them.
-
+- **The dashboard ends.** Tumblr hands out twenty posts at a time by offset and
+  stops serving once you are a few hundred posts in, either repeating posts or
+  returning nothing. The app stops when a page brings nothing new. A blog's own
+  timeline is chronological and keeps going as far back as the blog goes.
 - **A reblog has no timestamp of its own.** The chain behind a post carries the
   blog, the text and whether it is the root, but no time for each generation. Only
   the post's own date appears, at the top of its detail view.
 - **Unread messages come from the page, not from an API.** Tumblr exposes no
   messaging endpoint: requests for conversation data answer `401` to the app's
   OAuth token and to its web cookies alike. The count is therefore read by asking
-  the messenger page, which is why it depends on that page being signed in and
-  why messages are checked less often than activity.
+  the messenger page, which is why it depends on that page keeping its session.
+- **Activity read state is local.** Tumblr keeps saying an item is unread until it
+  is read on the web, so Embr tracks which ones you have opened itself.
+
+## Cache and storage
+
+Feeds, notes, themes and your read state live in one small file under the app's
+private storage. Pictures live in a directory beside it, and Settings > Data takes
+a limit of 100 MB, 250 MB, 500 MB or 1 GB for them, with no limit as the default.
+Past the limit the pictures used least recently are deleted, at launch and as soon
+as you change it. Clear cache empties the feeds and themes; uninstalling removes
+everything.
 
 ## Permissions
 
@@ -112,6 +141,7 @@ Two things the app cannot show, both because Tumblr does not send them.
 | `POST_NOTIFICATIONS` | Activity and message notifications |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | Continuous checks |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Asking you to exempt the background check from power saving |
+| `RECEIVE_BOOT_COMPLETED` | Restarting the checks after a reboot, only when you turn that on |
 
 No storage, location, contacts, camera or microphone.
 
@@ -150,10 +180,13 @@ the update check, and `tumblr.com` for the messenger page you opened. There is n
 analytics SDK, no crash reporter, and no third-party network code beyond OkHttp
 and Coil.
 
-What it keeps on the phone: the OAuth token in app-private preferences, your
-appearance settings, a cache file of the feeds, notes, blog colors and which
-posts you liked or reblogged, the downloaded update, and whatever you choose to
-save under `Downloads/Embr`. Uninstalling removes all of it except the downloads.
+What it keeps on the phone: the OAuth token in app-private preferences, the
+tumblr.com session that sign-in leaves behind so the messenger works, your
+appearance and filter settings, a cache file of the feeds, notes, blog colors,
+read activity and which posts you liked or reblogged, cached pictures, the
+downloaded update, and whatever you choose to save under `Downloads/Embr`.
+Signing out clears the token, the web session and the cache. Uninstalling removes
+all of it except the downloads.
 
 ## License
 
