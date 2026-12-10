@@ -319,6 +319,14 @@ fun BlogHeader(
                             menuOpen = true
                         },
                 ) {
+                    // The blog this tab is showing, so a switch is visible
+                    // without reading the name.
+                    val selectedBlog = blog?.name?.ifBlank { null } ?: fallbackName
+                    if (selectedBlog.isNotBlank()) {
+                        Box(Modifier.padding(end = 10.dp)) {
+                            BlogAvatar(blog = selectedBlog, size = 32.dp)
+                        }
+                    }
                     Text(
                         text = blog?.title?.ifBlank { null }
                             ?: blog?.name?.ifBlank { null }

@@ -4,6 +4,7 @@ import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -44,7 +45,9 @@ fun MessagesScreen(modifier: Modifier = Modifier) {
         view?.goBack()
     }
 
-    Column(modifier.fillMaxSize()) {
+    // The keyboard resizes this screen instead of shifting the whole app, so the
+    // WebView's own message field stays visible above it.
+    Column(modifier.fillMaxSize().imePadding()) {
         Text(
             text = "Messages",
             style = MaterialTheme.typography.titleLarge,

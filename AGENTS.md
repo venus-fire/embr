@@ -599,3 +599,12 @@ A build counts as good when `assembleDebug` exits 0 and
   in `PostCard.kt`, 26 dp circle next to the posting blog's name, loading
   `https://api.tumblr.com/v2/blog/<blog>/avatar/64` with the blog's initial
   underneath as the fallback.
+
+### 0.19.1
+
+- `MainActivity` declares `android:windowSoftInputMode="adjustResize"` and the
+  Messages screen applies `imePadding()`, so the keyboard resizes the WebView
+  instead of panning the whole app.
+- The My-blog header shows the selected blog's picture next to its title, and a
+  card that hides the leading blog name (`showBlog = false`) carries its source
+  blog's picture on the "reblogged from" line instead.

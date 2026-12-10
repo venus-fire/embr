@@ -168,12 +168,22 @@ fun PostCard(
                     ?: post.parentBlogName
                 if (rootAuthor.isNotBlank() && !rootAuthor.equals(post.blogName, ignoreCase = true)) {
                     val openBlog = LocalOpenBlog.current
-                    Text(
-                        text = "reblogged from $rootAuthor",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clickable { openBlog(rootAuthor) },
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "reblogged from $rootAuthor",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { openBlog(rootAuthor) },
+                        )
+                        // Her own timeline hides the leading blog name, so the
+                        // picture sits with whoever the card is credited to.
+                        if (!showBlog) BlogAvatar(blog = rootAuthor, size = 22.dp)
+                    }
                     Spacer(Modifier.height(4.dp))
                 }
 
