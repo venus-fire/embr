@@ -118,10 +118,10 @@ fun RememberPosition(
     // before the last page arrived or because a page is still on its way, and
     // landing on the right post later beats landing on a row number now.
     androidx.compose.runtime.LaunchedEffect(key, itemCount) {
-        if (itemCount <= 0) return@LaunchedEffect
-        if (settled.value && byKeyFound(listState, savedKey, itemCount, headerCount, itemKeyAt)) {
-            return@LaunchedEffect
-        }
+        // Once the restore has landed it never moves the list again. It used to
+        // re-run when a refresh changed the item count, which is what made a pull
+        // occasionally jump the feed somewhere else.
+        if (settled.value || itemCount <= 0) return@LaunchedEffect
         val byKey = savedKey?.let { wanted ->
             (0 until itemCount).firstOrNull { itemKeyAt?.invoke(it) == wanted }
                 ?.plus(headerCount)

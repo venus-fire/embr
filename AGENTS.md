@@ -982,3 +982,12 @@ Findings from a read-only audit, all closed:
   instead of interpolating it inside a string literal.
 - **Notifications.** Activity previews are `VISIBILITY_PRIVATE`, and the install
   notification is addressed to the system installer package.
+
+### 0.30.1
+
+- A refresh no longer moves the feed. The restore effect used to re-run whenever
+  the item count changed and scroll to the saved row, which is what made a pull
+  jump sometimes; it now stops for good once the restore has landed.
+- The installer is resolved by package name, then by the system-app flag, and the
+  resolved packages are logged. If `ACTION_VIEW` is refused, a second attempt uses
+  `ACTION_INSTALL_PACKAGE`, which some installers still answer.

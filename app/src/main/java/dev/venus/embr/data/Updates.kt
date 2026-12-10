@@ -139,7 +139,7 @@ object UpdateState {
                     // as a notification instead of showing an error.
                     Notify.createChannels(context)
                     Notify.showInstallReady(context, file)
-                    message = "Downloaded. Tap the notification to install it."
+                    message = "Android would not open the installer from here. Tap the notification to try again."
                 }
             }
             .onFailure {
@@ -267,6 +267,28 @@ object Updates {
      * True when the APK is signed by the key that signed the installed app, so an
      * update cannot arrive from somewhere else and be installed silently.
      */
+    /**
+     * The system installer, by package name first and by the platform flag second.
+     * The flag matters because the package name has changed between Android
+     * versions and vendors.
+     */
+    private fun resolveInstaller(
+        context: Context,
+        intent: Intent,
+    ): android.content.pm.ResolveInfo? {
+        val handlers = context.packageManager.queryIntentActivities(intent, 0)
+        android.util.Log.i(
+            "Embr",
+            "install handlers: " + handlers.joinToString { it.activityInfo.packageName },
+        )
+        return handlers.firstOrNull {
+            it.activityInfo.packageName.contains("packageinstaller", ignoreCase = true)
+        } ?: handlers.firstOrNull {
+            (it.activityInfo.applicationInfo.flags and
+                android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+        }
+    }
+
     internal fun signedLikeInstalled(context: Context, file: java.io.File): Boolean = runCatching {
         val pm = context.packageManager
         // GET_SIGNING_CERTIFICATES exists from API 28; before that the older flag
@@ -340,10 +362,7 @@ object Updates {
             // inside the app splits the handoff and the dialogue can be dropped.
             if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        val handlers = context.packageManager.queryIntentActivities(intent, 0)
-        val installer = handlers.firstOrNull {
-            it.activityInfo.packageName.contains("packageinstaller", ignoreCase = true)
-        }
+        val installer = resolveInstaller(context, intent)
         if (installer == null) {
             android.util.Log.w("Embr", "update refused: no system installer resolved")
             return false
@@ -360,12 +379,31 @@ object Updates {
             }
             intent.setPackage(installer.activityInfo.packageName)
         }
-        return runCatching {
+        val opened = runCatching {
             context.startActivity(intent)
-            android.util.Log.i("Embr", "installer opened with ${installer.activityInfo.packageName}")
             true
         }.getOrElse { failure ->
-            android.util.Log.w("Embr", "installer refused: ${failure.message}")
+            android.util.Log.w("Embr", "installer refused ACTION_VIEW: ${failure.message}")
+            false
+        }
+        if (opened) {
+            android.util.Log.i("Embr", "installer opened with ${installer.activityInfo.packageName}")
+            return true
+        }
+        // Second attempt with the intent the platform has always accepted for an
+        // APK. Some installers no longer answer ACTION_VIEW for a file type.
+        val legacy = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+            data = uri
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            setPackage(installer.activityInfo.packageName)
+        }
+        return runCatching {
+            context.startActivity(legacy)
+            android.util.Log.i("Embr", "installer opened with ACTION_INSTALL_PACKAGE")
+            true
+        }.getOrElse { failure ->
+            android.util.Log.w("Embr", "installer refused install package: ${failure.message}")
             false
         }
     }
