@@ -83,9 +83,16 @@ fun DashboardScreen(
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
     val actions = rememberPostActions(api, session)
     val cardSettings = LocalSettings.current
+    // Tumblr's dashboard has no sort parameter, so this only orders each page.
+    val chronological = cardSettings?.chronologicalFeed == true
     TrackTopLevelScroll(listState)
 
     var refreshing by remember(session.token) { mutableStateOf(false) }
+
+    // Flipping the setting reorders what is already on screen.
+    LaunchedEffect(chronological) {
+        posts = orderedPosts(posts, chronological)
+    }
 
     LaunchedEffect(posts) {
         cache.load(posts.map { it.blogName }.distinct(), session)
@@ -106,8 +113,8 @@ fun DashboardScreen(
         exhausted = false
         try {
             val page = api.dashboard(session)
-            posts = page
-            AppCache.dashboard.value = page
+            posts = orderedPosts(page, chronological)
+            AppCache.dashboard.value = posts
             exhausted = page.isEmpty()
         } catch (failure: Exception) {
             error = readableFailure(failure)
@@ -126,7 +133,7 @@ fun DashboardScreen(
                 val page = api.dashboard(session, offset = posts.size)
                 val known = posts.mapTo(HashSet()) { it.idString.ifEmpty { it.id.toString() } }
                 val fresh = page.filter { (it.idString.ifEmpty { it.id.toString() }) !in known }
-                posts = posts + fresh
+                posts = orderedPosts(posts + fresh, chronological)
                 exhausted = fresh.isEmpty()
             } catch (failure: Exception) {
                 error = failure.message ?: "could not load more"
@@ -333,3 +340,12 @@ internal fun readableFailure(failure: Throwable): String {
         else -> failure.message ?: failure::class.java.simpleName ?: "request failed"
     }
 }
+
+/**
+ * Newest first when the setting is on. Tumblr's dashboard endpoint exposes no
+ * order parameter, so this reorders the page that arrives; the next page is
+ * fetched in Tumblr's own order and sorted the same way, which may leave an
+ * older card above the boundary.
+ */
+internal fun orderedPosts(posts: List<TumblrPost>, chronological: Boolean): List<TumblrPost> =
+    if (!chronological) posts else posts.sortedByDescending { it.timestamp }

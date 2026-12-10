@@ -547,3 +547,13 @@ A build counts as good when `assembleDebug` exits 0 and
 - The Messages tab needs no second sign-in, and the README, the screen's comment
   and the notes say so now. The OAuth consent WebView leaves the tumblr.com
   cookie in the same jar.
+
+### 0.17.0
+
+- Settings > Feeds has "Newest first". **`GET /v2/user/dashboard` has no sort
+  parameter**, so the switch reorders each page client-side (`orderedPosts` in
+  `DashboardScreen.kt`), it does not ask Tumblr for a different order. Flipping it
+  re-sorts what is already on screen. `FeedOrderTest` pins both branches.
+- The install handoff fades out: `finish()` with
+  `overridePendingTransition(0, android.R.anim.fade_out)` and a 350 ms process
+  kill, instead of `finishAndRemoveTask` and a 1.2 s wait.

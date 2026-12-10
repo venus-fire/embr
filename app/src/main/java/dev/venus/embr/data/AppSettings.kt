@@ -61,6 +61,18 @@ class AppSettings(context: Context) {
         }
 
     /**
+     * Whether the dashboard is sorted newest first inside each fetched page.
+     * Tumblr's dashboard endpoint has no sort parameter, so this reorders what
+     * arrives rather than asking for a different order.
+     */
+    var chronologicalFeed: Boolean
+        get() = chronologicalState.value
+        set(value) {
+            chronologicalState.value = value
+            prefs.edit().putBoolean(KEY_CHRONO, value).apply()
+        }
+
+    /**
      * How long two taps may be apart and still count as a double tap, in
      * milliseconds. The platform's own value is fixed at 300 ms, which is too
      * quick for some hands.
@@ -81,6 +93,7 @@ class AppSettings(context: Context) {
             skippedVersionState.value = value
         }
 
+    private val chronologicalState = mutableStateOf(prefs.getBoolean(KEY_CHRONO, false))
     private val doubleTapWindowState = mutableStateOf(
         prefs.getInt(KEY_DOUBLE_TAP, DEFAULT_DOUBLE_TAP_MS)
             .coerceIn(MIN_DOUBLE_TAP_MS, MAX_DOUBLE_TAP_MS),
@@ -163,6 +176,7 @@ class AppSettings(context: Context) {
         const val MAX_DOUBLE_TAP_MS = 900
         const val DEFAULT_DOUBLE_TAP_MS = 300
 
+        private const val KEY_CHRONO = "chronological_feed"
         private const val KEY_DOUBLE_TAP = "double_tap_window_ms"
         const val KEY_PER_BLOG = "per_blog_colors"
         const val KEY_MATERIAL_YOU = "material_you"

@@ -138,12 +138,15 @@ object Updates {
     fun closeBehindInstaller(context: Context) {
         val activity = context as? android.app.Activity
         if (activity != null) {
-            activity.finishAndRemoveTask()
+            // Fade out instead of vanishing, so the handoff to the installer
+            // reads as the app stepping aside rather than dying.
+            activity.finish()
+            @Suppress("DEPRECATION")
+            activity.overridePendingTransition(0, android.R.anim.fade_out)
         }
-        // Let the installer window own the screen before the process goes.
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             android.os.Process.killProcess(android.os.Process.myPid())
-        }, 1200)
+        }, 350)
     }
 
     suspend fun latestRelease(): GhRelease? = withContext(Dispatchers.IO) {

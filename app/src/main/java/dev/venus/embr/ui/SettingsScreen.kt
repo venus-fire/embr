@@ -183,6 +183,34 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(12.dp))
+            SectionTitle("Feeds")
+            if (settings != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Newest first",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = "Sorts each page of the dashboard by time instead of " +
+                                "Tumblr's own order. Tumblr has no sort setting to change, so " +
+                                "this reorders what arrives.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.chronologicalFeed,
+                        onCheckedChange = { settings.chronologicalFeed = it },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
             SectionTitle("Accessibility")
             if (settings != null) {
                 // Remembered in settings, so the slider keeps its place while
