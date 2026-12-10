@@ -170,6 +170,21 @@ fun SettingsScreen(
                             },
                         )
                     }
+                    if (UpdateState.installing && UpdateState.progress >= 0f) {
+                        Spacer(Modifier.height(8.dp))
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { UpdateState.progress },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "${(UpdateState.progress * 100).toInt()}% of the download",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     val failure = UpdateState.message
                     if (failure != null) {
                         Spacer(Modifier.height(6.dp))

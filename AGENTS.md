@@ -608,3 +608,12 @@ A build counts as good when `assembleDebug` exits 0 and
 - The My-blog header shows the selected blog's picture next to its title, and a
   card that hides the leading blog name (`showBlog = false`) carries its source
   blog's picture on the "reblogged from" line instead.
+
+### 0.20.0
+
+- `UpdateState.progress` (0..1, -1 for none) is fed from `Updates.download`,
+  which now reads the body in 64 KiB chunks and reports `written` against
+  `body.contentLength()`. A server that sends no length gives -1 and the bars
+  stay hidden rather than sitting at a fake zero.
+- Both the dashboard card and Settings draw a `LinearProgressIndicator` plus a
+  percentage while installing.

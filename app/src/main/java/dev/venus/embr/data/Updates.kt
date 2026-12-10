@@ -51,6 +51,9 @@ object UpdateState {
     var release by mutableStateOf<GhRelease?>(null)
         private set
     var installing by mutableStateOf(false)
+
+    /** 0 to 1 while the APK is coming down; -1 when there is nothing to show. */
+    var progress by mutableStateOf(-1f)
         private set
     var message by mutableStateOf<String?>(null)
         private set
@@ -101,8 +104,11 @@ object UpdateState {
             return
         }
         installing = true
+        progress = 0f
         message = null
-        runCatching { Updates.download(context, found.apkUrl) }
+        runCatching { Updates.download(context, found.apkUrl) { done, total ->
+            progress = if (total > 0) (done.toFloat() / total.toFloat()) else -1f
+        } }
             .onSuccess { file ->
                 Updates.install(context, file)
                 message = "Preparing the install"
@@ -113,6 +119,7 @@ object UpdateState {
             }
             .onFailure { message = it.message ?: "the download failed" }
         installing = false
+        progress = -1f
     }
 }
 
@@ -179,7 +186,11 @@ object Updates {
             .split('.')
             .map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
 
-    suspend fun download(context: Context, url: String): File = withContext(Dispatchers.IO) {
+    suspend fun download(
+        context: Context,
+        url: String,
+        onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
+    ): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         val target = File(dir, "embr-update.apk")
         if (target.exists()) target.delete()
@@ -187,7 +198,20 @@ object Updates {
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("download answered ${response.code}")
             val body = response.body ?: throw IOException("empty download")
-            target.outputStream().use { out -> body.byteStream().copyTo(out) }
+            val total = body.contentLength()
+            var written = 0L
+            target.outputStream().use { out ->
+                val buffer = ByteArray(64 * 1024)
+                val input = body.byteStream()
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    out.write(buffer, 0, read)
+                    written += read
+                    onProgress(written, total)
+                }
+                out.flush()
+            }
         }
         target
     }
