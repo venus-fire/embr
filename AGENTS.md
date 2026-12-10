@@ -770,3 +770,10 @@ A build counts as good when `assembleDebug` exits 0 and
   something else rewrote the cache. Both index maps are in the watcher now.
 - The launch seed logs how many likes it marked, so a failure there is visible in
   `adb logcat -s Embr` instead of being silent.
+
+### 0.26.6
+
+- A reblog bumps `AppCache.revisions[blog]`, and `TimelineScreen` watches that map
+  and refetches when its blog's counter changes, dropping the cached page first.
+  Before this the reblog wrote a new post on Tumblr and My blog kept showing the
+  list it had already fetched.

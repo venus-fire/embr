@@ -39,6 +39,17 @@ object AppCache {
         timelines[blog] = posts
     }
 
+    /**
+     * A counter per blog that a timeline watches to refetch. A reblog writes a new
+     * post on the destination blog, and nothing else about the screen changes, so
+     * this is what makes My blog show it without a pull.
+     */
+    val revisions = mutableStateMapOf<String, Int>()
+
+    fun bump(blog: String) {
+        if (blog.isNotBlank()) revisions[blog] = (revisions[blog] ?: 0) + 1
+    }
+
     fun clear() {
         dashboard.value = emptyList()
         timelines.clear()

@@ -269,6 +269,9 @@ class PostActions internal constructor(
                 note = null
                 reblogDone = blog.ifBlank { session.blogName }
                 InteractionIndex.markReblogged(keyOf(post), blog.ifBlank { session.blogName })
+                // The destination blog now has a new post at the top; tell any
+                // timeline showing it to fetch again.
+                AppCache.bump(blog.ifBlank { session.blogName })
                 Notices.show(
                     text = "Reblogged to ${blog.ifBlank { session.blogName }}",
                     x = anchorX,

@@ -103,6 +103,16 @@ fun TimelineScreen(
     // down a different blog's timeline.
     LaunchedEffect(blog) { listState.scrollToItem(0) }
 
+    // A reblog from anywhere in the app bumps this blog's revision, which is the
+    // only signal that the timeline has a new top post without a pull.
+    val revision = AppCache.revisions[blog]
+    LaunchedEffect(revision) {
+        if ((revision ?: 0) > 0) {
+            AppCache.timelines.remove(blog)
+            attempt++
+        }
+    }
+
     LaunchedEffect(blog, attempt) {
         val cached = AppCache.timeline(blog)
         if (attempt == 0 && cached.isNotEmpty()) {
