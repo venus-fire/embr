@@ -183,31 +183,73 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(12.dp))
-            SectionTitle("Feeds")
+            SectionTitle("Feed order")
+            Text(
+                text = "There is no setting for feed order because Tumblr does not offer one. " +
+                    "The dashboard endpoint returns posts in Tumblr's own order, which is " +
+                    "ranked rather than strictly newest first, and it accepts no sort " +
+                    "parameter. Sorting in the app would only reorder the twenty posts already " +
+                    "fetched, so the feed would look chronological inside each page while the " +
+                    "pages themselves stayed ranked. That reads as broken, so it is not offered.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(Modifier.height(12.dp))
+            SectionTitle("Notifications")
             if (settings != null) {
+                var enabled by remember { mutableStateOf(settings.backgroundChecks) }
+                val permission = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+                ) { granted ->
+                    enabled = granted
+                    settings.backgroundChecks = granted
+                    dev.venus.embr.data.ActivityWorker.sync(context)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = "Newest first",
+                            text = "Background checks",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = "Sorts each page of the dashboard by time instead of " +
-                                "Tumblr's own order. Tumblr has no sort setting to change, so " +
-                                "this reorders what arrives.",
+                            text = "Checks your activity feed about every fifteen minutes " +
+                                "and notifies you when something happens on your posts.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Switch(
-                        checked = settings.chronologicalFeed,
-                        onCheckedChange = { settings.chronologicalFeed = it },
+                        checked = enabled,
+                        onCheckedChange = { wanted ->
+                            val needsPermission = wanted &&
+                                android.os.Build.VERSION.SDK_INT >= 33 &&
+                                androidx.core.content.ContextCompat.checkSelfPermission(
+                                    context,
+                                    android.Manifest.permission.POST_NOTIFICATIONS,
+                                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            if (needsPermission) {
+                                permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                enabled = wanted
+                                settings.backgroundChecks = wanted
+                                dev.venus.embr.data.ActivityWorker.sync(context)
+                            }
+                        },
                     )
                 }
+                Text(
+                    text = "Fifteen minutes is Android's floor, and the system decides the " +
+                        "exact moment, so a notification can arrive late under battery saver. " +
+                        "Direct messages are not included: Tumblr has no messaging API, so " +
+                        "there is nothing a background check could read.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             Spacer(Modifier.height(12.dp))

@@ -557,3 +557,38 @@ A build counts as good when `assembleDebug` exits 0 and
 - The install handoff fades out: `finish()` with
   `overridePendingTransition(0, android.R.anim.fade_out)` and a 350 ms process
   kill, instead of `finishAndRemoveTask` and a 1.2 s wait.
+
+### 0.18.0
+
+- **Notifications.** `data/Notify.kt` owns the one channel (`activity`,
+  IMPORTANCE_DEFAULT), the text (Tumblr's own verbs: "X liked your post"), and the
+  tap route. `data/ActivityWorker.kt` is a WorkManager `CoroutineWorker` on
+  `PeriodicWorkRequestBuilder(15, MINUTES)` with a connected-network constraint,
+  unique work named `activity-check`. First run records a baseline in
+  `AppSettings.lastActivityId` and stays silent; later runs notify about items
+  newer than that id. Rescheduled from `MainActivity.onCreate` and from the
+  setting.
+- **Direct messages are not polled.** Tumblr has no messaging endpoint, and the
+  messenger is a WebView with a browser session a worker cannot use. The setting
+  says so in its own words.
+- Notification tap routes through `MainActivity.EXTRA_ROUTE` into
+  `Notify.Route.pending`, which `HomeScaffold` observes with `snapshotFlow`:
+  `post:<blog>:<id>` opens that post through `PostOpener`, `activity` opens the
+  Activity tab.
+- `POST_NOTIFICATIONS` is declared and requested at runtime when the switch is
+  turned on (API 33+).
+- Feed order: the in-app reordering is gone. Settings > Feed order explains why
+  there is no switch: the dashboard endpoint has no sort parameter, and sorting a
+  page client-side leaves the pages themselves ranked.
+- The dashboard avatar keeps a letter tile underneath the picture, so a failed
+  load still shows something.
+
+### Notes caching and infinite scroll (0.18.0)
+
+- `AppCache.notes` holds `NotesMemory(notes, total, nextBefore)` per
+  `noteKey(blog, postId)`, memory only for the session. Reopening a post paints
+  the cached notes and does not refetch page one.
+- The detail list loads further notes when the visible index is within three of
+  `totalItemsCount`, not of `notes.size`: the header rows are items in the same
+  `LazyColumn`, so counting notes alone fired late. The Load more button stays as
+  the fallback.

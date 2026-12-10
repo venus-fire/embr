@@ -6,6 +6,9 @@
          the system still asks the user to confirm every install. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Activity notifications. Android 13 and later want this granted at
+         runtime; the app asks when the setting is switched on. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".EmbrApp"

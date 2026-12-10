@@ -14,6 +14,14 @@ object AppCache {
     val timelines = mutableStateMapOf<String, List<TumblrPost>>()
     val activity = mutableStateOf<List<ActivityItem>>(emptyList())
 
+    /**
+     * Notes per post, so reopening a post does not refetch the first page. Keyed
+     * by blog and post id, and kept in memory for the session only.
+     */
+    val notes = mutableStateMapOf<String, NotesMemory>()
+
+    fun noteKey(blog: String, postId: String) = blog + "/" + postId
+
     /** The account's likes, and the total Tumblr reports for them. */
     val likes = mutableStateOf<List<TumblrPost>>(emptyList())
     val likesTotal = mutableStateOf(0)
@@ -41,3 +49,10 @@ object AppCache {
         followingTotal.value = 0
     }
 }
+
+/** What the detail screen remembers about a post's notes between visits. */
+data class NotesMemory(
+    val notes: List<Note>,
+    val total: Int,
+    val nextBefore: Long?,
+)

@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
+import dev.venus.embr.data.AppCache
+import dev.venus.embr.data.NotesMemory
 import dev.venus.embr.data.Notices
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.QuestionAnswer
@@ -135,6 +137,12 @@ fun PostDetailScreen(
         }
     }
 
+    val cacheKey = AppCache.noteKey(post.blogName, post.idString)
+
+    fun remember() {
+        AppCache.notes[cacheKey] = NotesMemory(notes, totalNotes, nextBefore)
+    }
+
     suspend fun loadPage(before: Long?) {
         val page = api.notes(
             blog = post.blogName,
@@ -145,15 +153,48 @@ fun PostDetailScreen(
         notes = if (before == null) page.notes else notes + page.notes
         totalNotes = page.totalNotes
         nextBefore = page.nextBefore
+        remember()
     }
 
     LaunchedEffect(post.idString) {
+        // A post already read this session opens on its cached notes and does not
+        // ask Tumblr again for the first page.
+        val cached = AppCache.notes[cacheKey]
+        if (cached != null) {
+            notes = cached.notes
+            totalNotes = cached.total
+            nextBefore = cached.nextBefore
+            notesState = NotesState.Ready
+            return@LaunchedEffect
+        }
         notesState = try {
             loadPage(null)
             NotesState.Ready
         } catch (failure: Exception) {
             NotesState.Failed(failure.message ?: "could not load notes")
         }
+    }
+
+    // Infinite scroll through the notes: the button stays as a fallback for the
+    // case where the list is too short to trigger this.
+    LaunchedEffect(listState, notes.size, nextBefore) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            (info.visibleItemsInfo.lastOrNull()?.index ?: 0) to info.totalItemsCount
+        }
+            .collect { (last, total) ->
+                val hasMore = nextBefore != null
+                // The header rows sit in the same list, so the trigger comes off
+                // the total item count rather than the note count.
+                if (hasMore && !loadingMore && notes.isNotEmpty() && last >= total - 3) {
+                    loadingMore = true
+                    runCatching { loadPage(nextBefore) }
+                        .onFailure {
+                            notesState = NotesState.Failed(it.message ?: "could not load more notes")
+                        }
+                    loadingMore = false
+                }
+            }
     }
 
     Box(modifier.fillMaxSize()) {

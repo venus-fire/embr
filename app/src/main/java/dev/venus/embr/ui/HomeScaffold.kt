@@ -27,6 +27,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -181,6 +182,38 @@ fun HomeScaffold(
 
     // Back closes whatever is open; on a tab that is not the first one it
     // returns to the dashboard instead of leaving the app.
+    // A notification tap arrives here as a route and is turned into a place.
+    LaunchedEffect(Unit) {
+        snapshotFlow { dev.venus.embr.data.Notify.Route.pending }
+            .collect { route ->
+                val value = route ?: return@collect
+                dev.venus.embr.data.Notify.Route.clear()
+                when {
+                    value.startsWith("post:") -> {
+                        val parts = value.removePrefix("post:").split(":")
+                        if (parts.size == 2) {
+                            stack.clear()
+                            stack.add(EmbrDestination.Dashboard)
+                            PostOpener.request = parts[0] to parts[1]
+                        } else {
+                            stack.clear()
+                            stack.add(EmbrDestination.Activity)
+                        }
+                    }
+
+                    value == "activity" -> {
+                        stack.clear()
+                        stack.add(EmbrDestination.Activity)
+                    }
+
+                    else -> {
+                        stack.clear()
+                        stack.add(EmbrDestination.Dashboard)
+                    }
+                }
+            }
+    }
+
     BackHandler(enabled = stack.size > 1 || stack.last() != EmbrDestination.Dashboard) {
         if (stack.size > 1) {
             stack.removeAt(stack.lastIndex)

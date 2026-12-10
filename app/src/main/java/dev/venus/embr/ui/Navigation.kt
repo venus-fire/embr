@@ -26,3 +26,11 @@ val LocalDetailHost = compositionLocalOf { DetailHost() }
 
 /** Opens the settings screen. Provided by the shell, used by the dashboard gear. */
 val LocalOpenSettings = compositionLocalOf<() -> Unit> { {} }
+
+/**
+ * A request to open one post, from outside the feed that owns it. A notification
+ * tap sets this; the dashboard picks it up and opens the post detail.
+ */
+object PostOpener {
+    var request by mutableStateOf<Pair<String, String>?>(null)
+}

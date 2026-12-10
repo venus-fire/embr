@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Notification icons are drawn as a single-colour mask by Android. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2c0.6,2.4 -0.4,4 -1.8,5.4C8.6,9 7,10.7 7,13.2C7,16.4 9.2,19 12,19c2.9,0 5,-2.5 5,-5.6c0,-1.6 -0.7,-3.1 -1.7,-4.3c-0.3,1 -1,1.8 -1.9,2.2c0.3,-2.9 -0.6,-5.6 -1.4,-7.3z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.6,20.6c0.4,0.9 1.1,1.4 2,1.4c1,0 1.8,-0.6 2.1,-1.5c-0.7,0.3 -1.4,0.4 -2.1,0.4C11.9,20.9 11.2,20.8 10.6,20.6z" />
+</vector>

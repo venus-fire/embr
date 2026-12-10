@@ -22,7 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import dev.venus.embr.data.AppCache
+import dev.venus.embr.data.ActivityWorker
 import dev.venus.embr.data.AppSettings
+import dev.venus.embr.data.Notify
 import dev.venus.embr.data.CacheStore
 import dev.venus.embr.data.ThemeCache
 import dev.venus.embr.data.applyPersisted
@@ -43,8 +45,13 @@ import dev.venus.embr.ui.SignInScreen
  * a near-black surface.
  */
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A tap on an activity notification opens the thing it was about.
+        readRoute(intent)
+        Notify.createChannels(this)
+        ActivityWorker.sync(this)
         setContent {
             val settings = remember { AppSettings(applicationContext) }
             EmbrTheme(settings) {
@@ -56,6 +63,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readRoute(intent)
+    }
+
+    private fun readRoute(intent: android.content.Intent?) {
+        val route = intent?.getStringExtra(EXTRA_ROUTE) ?: return
+        Notify.Route.send(route)
+    }
+
+    companion object {
+        const val EXTRA_ROUTE = "dev.venus.embr.ROUTE"
     }
 }
 

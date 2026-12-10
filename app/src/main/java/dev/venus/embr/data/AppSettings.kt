@@ -60,16 +60,19 @@ class AppSettings(context: Context) {
             prefs.edit().putBoolean(KEY_UPDATES, value).apply()
         }
 
-    /**
-     * Whether the dashboard is sorted newest first inside each fetched page.
-     * Tumblr's dashboard endpoint has no sort parameter, so this reorders what
-     * arrives rather than asking for a different order.
-     */
-    var chronologicalFeed: Boolean
-        get() = chronologicalState.value
+    /** Whether the worker checks the activity feed and posts notifications. */
+    var backgroundChecks: Boolean
+        get() = backgroundChecksState.value
         set(value) {
-            chronologicalState.value = value
-            prefs.edit().putBoolean(KEY_CHRONO, value).apply()
+            backgroundChecksState.value = value
+            prefs.edit().putBoolean(KEY_BACKGROUND, value).apply()
+        }
+
+    /** The newest activity id already seen, so a check only reports new items. */
+    var lastActivityId: String
+        get() = prefs.getString(KEY_LAST_ACTIVITY, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_LAST_ACTIVITY, value).apply()
         }
 
     /**
@@ -93,7 +96,7 @@ class AppSettings(context: Context) {
             skippedVersionState.value = value
         }
 
-    private val chronologicalState = mutableStateOf(prefs.getBoolean(KEY_CHRONO, false))
+    private val backgroundChecksState = mutableStateOf(prefs.getBoolean(KEY_BACKGROUND, false))
     private val doubleTapWindowState = mutableStateOf(
         prefs.getInt(KEY_DOUBLE_TAP, DEFAULT_DOUBLE_TAP_MS)
             .coerceIn(MIN_DOUBLE_TAP_MS, MAX_DOUBLE_TAP_MS),
@@ -176,7 +179,8 @@ class AppSettings(context: Context) {
         const val MAX_DOUBLE_TAP_MS = 900
         const val DEFAULT_DOUBLE_TAP_MS = 300
 
-        private const val KEY_CHRONO = "chronological_feed"
+        private const val KEY_BACKGROUND = "background_checks"
+        private const val KEY_LAST_ACTIVITY = "last_activity_id"
         private const val KEY_DOUBLE_TAP = "double_tap_window_ms"
         const val KEY_PER_BLOG = "per_blog_colors"
         const val KEY_MATERIAL_YOU = "material_you"
