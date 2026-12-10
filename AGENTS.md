@@ -1031,3 +1031,13 @@ Findings from a read-only audit, all closed:
   jump landed slightly off and the next capture remembered that error, which is
   why pressing the button repeatedly drifted.
 - A tab press waits for an in-flight fling to stop before capturing the anchor.
+
+### 0.30.6
+
+- The install dialogue is opened by component:
+  `com.google.android.packageinstaller/com.android.packageinstaller.PackageInstallerActivity`.
+  A device query returns nothing for an APK type on current Android, but the
+  component resolves and is exported, and launching an activity from our own
+  foreground activity keeps the handoff on screen. The session and the older
+  `ACTION_INSTALL_PACKAGE` remain as second and third attempts, each logged.
+- The unused `closeBehindInstaller` helper is gone.

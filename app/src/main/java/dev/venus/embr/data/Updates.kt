@@ -168,24 +168,6 @@ object Updates {
         coerceInputValues = true
     }
 
-    /**
-     * Step out of the way of the installer. The activity is finished and the
-     * process ends shortly after, which is what the user expects: the update
-     * screen is the last thing they see of this version.
-     */
-    fun closeBehindInstaller(context: Context) {
-        val activity = context as? android.app.Activity
-        if (activity != null) {
-            // Step back rather than finish. A finished activity leaves an empty
-            // task, and the installer's Open button then starts nothing until the
-            // launcher is used; keeping the task alive means Open resumes this app.
-            activity.moveTaskToBack(true)
-        }
-        // No process kill here. Killing the process a third of a second after the
-        // intent was sent took the installer down with it often enough that the
-        // dialogue never appeared; finishing the activity is the whole handoff.
-    }
-
     suspend fun latestRelease(): GhRelease? = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(API)
@@ -348,11 +330,46 @@ object Updates {
             android.util.Log.w("Embr", "update refused: signer does not match the installed app")
             return false
         }
-        // The system installer on current Android does not answer an APK type
-        // intent any more, and the only handlers that did on this phone were a
-        // third-party APK editor and Termux. The supported path is a package
-        // installer session, which the system turns into its own confirmation.
-        return runCatching {
+        // Three attempts, in the order that keeps the handoff on screen.
+        //
+        // 1. The installer activity by component. Querying intents finds nothing
+        //    for an APK type on current Android, but the component is exported and
+        //    resolves, and launching an activity from our own foreground activity
+        //    is what shows the install screen over the app rather than dropping it.
+        val uri: Uri = runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        }.getOrElse { failure ->
+            android.util.Log.w("Embr", "no content uri for the update: ${failure.message}")
+            return false
+        }
+        val installerPackage = "com.google.android.packageinstaller"
+        runCatching {
+            context.grantUriPermission(
+                installerPackage,
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }
+        val direct = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            clipData = android.content.ClipData.newRawUri(null, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            setPackage(installerPackage)
+            component = android.content.ComponentName(
+                installerPackage,
+                "com.android.packageinstaller.PackageInstallerActivity",
+            )
+        }
+        if (runCatching { context.startActivity(direct); true }.getOrDefault(false)) {
+            android.util.Log.i("Embr", "installer activity opened directly")
+            return true
+        }
+        android.util.Log.w("Embr", "installer activity refused, trying a session")
+
+        // 2. A package installer session. The confirmation arrives as a broadcast
+        //    that InstallReceiver turns into the system dialog.
+        if (runCatching {
             val installer = context.packageManager.packageInstaller
             val params = android.content.pm.PackageInstaller.SessionParams(
                 android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL,
@@ -374,19 +391,18 @@ object Updates {
             }
             android.util.Log.i("Embr", "install session committed: $sessionId")
             true
-        }.getOrElse { failure ->
-            android.util.Log.w("Embr", "install session failed: ${failure.message}")
-            // Last resort: hand the file to the installer package by name.
-            val uri = runCatching {
-                FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-            }.getOrNull() ?: return false
-            val legacy = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                setPackage("com.google.android.packageinstaller")
-            }
-            runCatching { context.startActivity(legacy); true }.getOrDefault(false)
+        }.getOrDefault(false)) return true
+
+        // 3. The older install action, addressed to the installer package.
+        val legacy = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            setPackage(installerPackage)
+        }
+        return runCatching { context.startActivity(legacy); true }.getOrElse { failure ->
+            android.util.Log.w("Embr", "every install path failed: ${failure.message}")
+            false
         }
     }
 

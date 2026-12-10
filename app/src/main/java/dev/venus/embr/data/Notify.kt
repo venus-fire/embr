@@ -132,12 +132,16 @@ object Notify {
         // Addressed to the system installer by name. An unaddressed APK intent is
         // answered by whatever app claims the type, which on this phone was a
         // third-party APK editor rather than the installer.
-        val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             clipData = android.content.ClipData.newRawUri(null, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             setPackage("com.google.android.packageinstaller")
+            component = android.content.ComponentName(
+                "com.google.android.packageinstaller",
+                "com.android.packageinstaller.PackageInstallerActivity",
+            )
         }
         val pending = PendingIntent.getActivity(
             context,
