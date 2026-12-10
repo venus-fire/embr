@@ -417,3 +417,15 @@ A build counts as good when `assembleDebug` exits 0 and
   reports the down, the drags and the lift, in window coordinates, and the card
   is positioned from the same numbers, so the row under the finger and the row
   drawn under the finger agree. Rows are also tappable.
+
+### 0.9.1
+
+- The picker's first row is centred on the point that was touched inside the
+  button, not on the button's top edge. Pressing low in the 48 dp icon used to
+  put the finger below row zero and the release cancelled.
+- The picker fades and scales in over 150 ms.
+- Own posts can be edited and deleted from the detail bar, which appears only
+  when the card's blog is the signed-in blog. Edit sends `post/edit` with the
+  fields that type has; delete sends `post/delete`.
+- A photo reblog can arrive with no trail and no `reblogged_*` fields; the source
+  blog is read from `parent_post_url` instead, which is the only record of it.

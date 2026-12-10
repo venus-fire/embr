@@ -115,7 +115,15 @@ fun PostCard(
 
                 // On her own blog the card is attributed to her, which hides the
                 // fact that it is a reblog. Name the blog it came from instead.
-                val rootAuthor = post.trail.firstOrNull()?.blog?.name.orEmpty()
+                // A blocks-format reblog carries no trail, so the root author
+                // comes from the reblogged_root_name field instead.
+                val rootAuthor = post.trail
+                    .firstOrNull { it.isRootItem }?.blog?.name
+                    ?.takeIf { it.isNotBlank() }
+                    ?: post.rebloggedRootName.takeIf { it.isNotBlank() }
+                    ?: post.trail.firstOrNull()?.blog?.name?.takeIf { it.isNotBlank() }
+                    ?: post.rebloggedFromName.takeIf { it.isNotBlank() }
+                    ?: post.parentBlogName
                 if (rootAuthor.isNotBlank() && !rootAuthor.equals(post.blogName, ignoreCase = true)) {
                     val openBlog = LocalOpenBlog.current
                     Text(

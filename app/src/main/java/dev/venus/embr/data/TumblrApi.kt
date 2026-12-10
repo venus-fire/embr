@@ -275,6 +275,66 @@ class TumblrApi(
         }
     }
 
+    /** Deletes a post from the account's own blog. */
+    suspend fun deletePost(session: Session, blog: String, postId: String) =
+        withContext(Dispatchers.IO) {
+            val base = "https://api.tumblr.com/v2/blog/$blog/post/delete"
+            val params = linkedMapOf("id" to postId)
+            val form = okhttp3.FormBody.Builder()
+                .apply { params.forEach { (key, value) -> add(key, value) } }
+                .build()
+            val signer = OAuth1(apiKey, consumerSecret, session.token, session.tokenSecret)
+            val request = Request.Builder()
+                .url(base.toHttpUrl())
+                .post(form)
+                .header(
+                    "Authorization",
+                    signer.authorizationHeader("POST", base, bodyParams = params),
+                )
+                .header("User-Agent", USER_AGENT)
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw IOException("delete answered ${response.code}: ${body.take(300)}")
+                }
+            }
+        }
+
+    /**
+     * Edits a post the account owns. Only the fields a type actually has are
+     * sent, because the endpoint replaces the post with what it receives.
+     */
+    suspend fun editPost(
+        session: Session,
+        blog: String,
+        postId: String,
+        type: String,
+        fields: Map<String, String>,
+    ) = withContext(Dispatchers.IO) {
+        val base = "https://api.tumblr.com/v2/blog/$blog/post/edit"
+        val params = linkedMapOf("id" to postId, "type" to type).apply { putAll(fields) }
+        val form = okhttp3.FormBody.Builder()
+            .apply { params.forEach { (key, value) -> add(key, value) } }
+            .build()
+        val signer = OAuth1(apiKey, consumerSecret, session.token, session.tokenSecret)
+        val request = Request.Builder()
+            .url(base.toHttpUrl())
+            .post(form)
+            .header(
+                "Authorization",
+                signer.authorizationHeader("POST", base, bodyParams = params),
+            )
+            .header("User-Agent", USER_AGENT)
+            .build()
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("edit answered ${response.code}: ${body.take(300)}")
+            }
+        }
+    }
+
     /** One post by id, used to open the post an activity item points at. */
     suspend fun post(blog: String, id: String, session: Session? = null): TumblrPost? =
         withContext(Dispatchers.IO) {
@@ -430,6 +490,9 @@ data class TumblrPost(
     @SerialName("post_url") val postUrl: String = "",
     @SerialName("blog_name") val blogName: String = "",
     @SerialName("reblog_key") val reblogKey: String = "",
+    @SerialName("parent_post_url") val parentPostUrl: String = "",
+    @SerialName("reblogged_from_name") val rebloggedFromName: String = "",
+    @SerialName("reblogged_root_name") val rebloggedRootName: String = "",
     val tags: List<String> = emptyList(),
     val photos: List<Photo> = emptyList(),
     @SerialName("video_url") val videoUrl: String = "",
@@ -442,6 +505,23 @@ data class TumblrPost(
     @SerialName("thumbnail_height") val thumbnailHeight: Int = 0,
     val trail: List<TrailEntry> = emptyList(),
 ) {
+    /**
+     * The blog this post was reblogged from, read from parent_post_url. A photo
+     * reblog can arrive with no trail and no reblogged_* fields, and the parent
+     * URL is the only record of where it came from.
+     */
+    val parentBlogName: String
+        get() {
+            if (parentPostUrl.isBlank()) return ""
+            val afterView = parentPostUrl.substringAfter("/blog/view/", "")
+            if (afterView.isNotBlank()) return afterView.substringBefore('/')
+            return parentPostUrl.removePrefix("https://")
+                .removePrefix("http://")
+                .substringAfter("tumblr.com/", "")
+                .trimStart('/')
+                .substringBefore('/')
+        }
+
     /** The best video URL this post offers, preferring the modern field. */
     val playableVideoUrl: String
         get() = video?.url?.takeIf { it.isNotBlank() } ?: videoUrl

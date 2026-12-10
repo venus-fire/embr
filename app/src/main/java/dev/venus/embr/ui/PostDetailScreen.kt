@@ -29,7 +29,13 @@ import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import dev.venus.embr.data.Notices
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.QuestionAnswer
 import androidx.compose.material.icons.filled.Repeat
@@ -94,6 +100,10 @@ fun PostDetailScreen(
     BackHandler(onBack = onBack)
     val accent = colors?.accent ?: MaterialTheme.colorScheme.primary
     val context = LocalContext.current
+    val isMine = post.blogName.equals(session.blogName, ignoreCase = true)
+    var showEdit by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleteBusy by remember { mutableStateOf(false) }
     val openBlog = LocalOpenBlog.current
 
     var notes by remember(post.idString) { mutableStateOf<List<Note>>(emptyList()) }
@@ -354,6 +364,22 @@ fun PostDetailScreen(
                             iconSize = 24.dp,
                         )
                     }
+                    if (isMine) {
+                        IconButton(onClick = { showEdit = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = "Edit this post",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { confirmDelete = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = "Delete this post",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     if (post.postUrl.isNotBlank()) {
                         IconButton(onClick = {
                             val intent = Intent(Intent.ACTION_VIEW, post.postUrl.toUri())
@@ -370,6 +396,122 @@ fun PostDetailScreen(
             }
         }
     }
+
+    if (showEdit) {
+        EditPostDialog(
+            post = post,
+            onDismiss = { showEdit = false },
+            onSave = { title, body, tags ->
+                scope.launch {
+                    runCatching {
+                        api.editPost(
+                            session = session,
+                            blog = post.blogName,
+                            postId = post.idString.ifEmpty { post.id.toString() },
+                            type = post.type.ifBlank { "text" },
+                            fields = buildMap {
+                                if (title.isNotBlank()) put("title", title)
+                                put("body", body)
+                                if (tags.isNotBlank()) put("tags", tags)
+                            },
+                        )
+                    }.onSuccess {
+                        showEdit = false
+                        onBack()
+                    }.onFailure {
+                        Notices.show(it.message ?: "the edit did not go through")
+                    }
+                }
+            },
+        )
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { if (!deleteBusy) confirmDelete = false },
+            title = { Text("Delete this post?") },
+            text = { Text("It is removed from your blog. This cannot be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleteBusy = true
+                        scope.launch {
+                            runCatching {
+                                api.deletePost(
+                                    session = session,
+                                    blog = post.blogName,
+                                    postId = post.idString.ifEmpty { post.id.toString() },
+                                )
+                            }.onSuccess {
+                                deleteBusy = false
+                                confirmDelete = false
+                                Notices.show("Post deleted")
+                                onBack()
+                            }.onFailure {
+                                deleteBusy = false
+                                confirmDelete = false
+                                Notices.show(it.message ?: "the delete did not go through")
+                            }
+                        }
+                    },
+                ) { Text(if (deleteBusy) "Deleting" else "Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Keep it") }
+            },
+        )
+    }
+}
+
+/** Editing a post the account owns. Text posts get a title and a body; anything
+ *  else edits its caption, which is what the API accepts for those types. */
+@Composable
+private fun EditPostDialog(
+    post: TumblrPost,
+    onDismiss: () -> Unit,
+    onSave: (title: String, body: String, tags: String) -> Unit,
+) {
+    var title by remember { mutableStateOf(post.title.orEmpty()) }
+    var body by remember { mutableStateOf(textBlocks(post).joinToString("\n\n")) }
+    var tags by remember { mutableStateOf(post.tags.joinToString(",")) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit this post") },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                if (post.type == "text") {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("Title") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { body = it },
+                    label = { Text("Text") },
+                    minLines = 4,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = tags,
+                    onValueChange = { tags = it },
+                    label = { Text("Tags, separated by commas") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(title, body, tags) }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 private sealed interface NotesState {

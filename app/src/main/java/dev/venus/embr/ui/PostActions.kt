@@ -6,6 +6,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -375,9 +382,11 @@ fun ReblogButton(
                 fun openAt(local: Offset) {
                     val blogs = actions.pickerBlogs()
                     if (blogs.isEmpty()) return
-                    // Row zero is centred on the finger: the header sits above it
-                    // and the row itself spans the touch point.
-                    val top = (origin.y - headerPx - rowPx / 2f).coerceAtLeast(marginPx)
+                    // Row zero is centred on the point that was touched, not on
+                    // the top of the button, so pressing low in the icon still
+                    // lands inside the first row.
+                    val touchY = origin.y + local.y
+                    val top = (touchY - headerPx - rowPx / 2f).coerceAtLeast(marginPx)
                     val left = (origin.x + sizePx.width / 2f - cardWidthPx / 2f)
                         .coerceIn(marginPx, screenWidthPx - cardWidthPx - marginPx)
                     actions.beginReblogPicker(
@@ -392,7 +401,7 @@ fun ReblogButton(
                         origin.x + sizePx.width / 2f,
                         origin.y + sizePx.height + 6f,
                     )
-                    lastPointerY = origin.y + local.y
+                    lastPointerY = touchY
                     actions.dragPickerTo(lastPointerY)
                 }
 
@@ -443,10 +452,17 @@ fun ReblogPickerOverlay() {
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.4f)),
         )
-        Card(
+        val visible = remember(picker) { MutableTransitionState(false).apply { targetState = true } }
+        AnimatedVisibility(
+            visibleState = visible,
+            enter = scaleIn(initialScale = 0.9f, animationSpec = tween(150)) +
+                fadeIn(animationSpec = tween(120)),
+            exit = scaleOut(targetScale = 0.95f) + fadeOut(),
             modifier = Modifier
-                .offset { IntOffset(picker.leftPx.roundToInt(), picker.topPx.roundToInt()) }
-                .width(cardWidth),
+                .offset { IntOffset(picker.leftPx.roundToInt(), picker.topPx.roundToInt()) },
+        ) {
+        Card(
+            modifier = Modifier.width(cardWidth),
             shape = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
@@ -487,6 +503,7 @@ fun ReblogPickerOverlay() {
                     }
                 }
             }
+        }
         }
 
         // Topmost layer: the release decides. A lift inside the card sends to the
