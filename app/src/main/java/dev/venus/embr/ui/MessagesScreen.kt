@@ -1,25 +1,25 @@
 package dev.venus.embr.ui
 
-import android.annotation.SuppressLint
-import android.view.ViewGroup
-import android.webkit.CookieManager
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import dev.venus.embr.data.MessengerSession
 
 /**
  * Direct messages.
@@ -30,16 +30,17 @@ import androidx.compose.ui.viewinterop.AndroidView
  * anyone who unpacks the APK, so this screen loads Tumblr's own web messenger in
  * a WebView instead. It is the real conversation view, with its real features,
  * and the cost is a second sign-in inside this screen.
+ *
+ * The WebView belongs to [MessengerSession] and outlives this screen. Switching
+ * tabs detaches it and coming back re-attaches the same page, so the
+ * conversation you were reading and the scroll position stay put.
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun MessagesScreen(modifier: Modifier = Modifier) {
-    var loading by remember { mutableStateOf(true) }
-    var failed by remember { mutableStateOf(false) }
-    var webView by remember { mutableStateOf<WebView?>(null) }
+    var view by remember { mutableStateOf<WebView?>(null) }
 
-    BackHandler(enabled = webView?.canGoBack() == true) {
-        webView?.goBack()
+    BackHandler(enabled = view?.canGoBack() == true) {
+        view?.goBack()
     }
 
     Column(modifier.fillMaxSize()) {
@@ -53,67 +54,21 @@ fun MessagesScreen(modifier: Modifier = Modifier) {
         AndroidView(
             modifier = Modifier.fillMaxWidth().weight(1f, fill = true),
             factory = { context ->
-                WebView(context).apply {
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                    )
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.userAgentString = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 " +
-                        "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-                    CookieManager.getInstance().setAcceptCookie(true)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webViewClient = object : WebViewClient() {
-                        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                            // A new attempt clears the previous failure.
-                            failed = false
-                            loading = true
-                        }
-
-                        override fun onPageFinished(view: WebView?, url: String?) {
-                            loading = false
-                        }
-
-                        override fun onReceivedError(
-                            view: WebView?,
-                            request: android.webkit.WebResourceRequest?,
-                            error: android.webkit.WebResourceError?,
-                        ) {
-                            // Only the page itself counts. A blocked font, image or
-                            // tracker request fails constantly on a phone and used
-                            // to raise this warning over a messenger that had loaded.
-                            if (request?.isForMainFrame == true) {
-                                failed = true
-                                loading = false
-                            }
-                        }
-
-                        override fun onReceivedHttpError(
-                            view: WebView?,
-                            request: android.webkit.WebResourceRequest?,
-                            response: android.webkit.WebResourceResponse?,
-                        ) {
-                            if (request?.isForMainFrame == true && (response?.statusCode ?: 0) >= 400) {
-                                failed = true
-                                loading = false
-                            }
-                        }
-                    }
-                    loadUrl("https://www.tumblr.com/messaging")
-                    webView = this
-                }
+                MessengerSession.obtain(context).also { view = it }
             },
-            update = { view -> webView = view },
+            update = { attached -> view = attached },
         )
 
-        if (failed) {
-            Text(
-                text = "The messenger did not load. Check the connection and try again.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp),
-            )
+        if (MessengerSession.failed) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "The messenger did not load.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp),
+                )
+                TextButton(onClick = { MessengerSession.reload() }) { Text("Try again") }
+            }
         }
     }
 }

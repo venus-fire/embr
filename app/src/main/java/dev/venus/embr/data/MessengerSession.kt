@@ -1,0 +1,97 @@
+package dev.venus.embr.data
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/**
+ * The messenger's WebView, kept for as long as the app is running.
+ *
+ * Leaving the Messages tab used to dispose the WebView with the rest of the
+ * screen, so coming back rebuilt it from scratch: the page reloaded, the
+ * conversation you were reading was gone, and the web sign-in started over.
+ * One instance now survives tab switches, and the screen re-attaches it.
+ */
+object MessengerSession {
+    private var instance: WebView? = null
+
+    /** Mirrors of the page state, so returning to the tab does not flash a spinner. */
+    var loading by mutableStateOf(true)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun obtain(context: Context): WebView {
+        instance?.let { existing ->
+            // A WebView cannot have two parents, so clear the old holder before
+            // it goes back into a new one.
+            (existing.parent as? ViewGroup)?.removeView(existing)
+            return existing
+        }
+        val created = WebView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.userAgentString =
+                "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 " +
+                    "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    failed = false
+                    loading = true
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    loading = false
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?,
+                    error: android.webkit.WebResourceError?,
+                ) {
+                    // Only the page itself counts. Blocked fonts, images and
+                    // trackers fail constantly and used to raise this warning
+                    // over a messenger that had loaded fine.
+                    if (request?.isForMainFrame == true) {
+                        failed = true
+                        loading = false
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?,
+                    response: android.webkit.WebResourceResponse?,
+                ) {
+                    if (request?.isForMainFrame == true && (response?.statusCode ?: 0) >= 400) {
+                        failed = true
+                        loading = false
+                    }
+                }
+            }
+            loadUrl("https://www.tumblr.com/messaging")
+        }
+        instance = created
+        return created
+    }
+
+    /** Sends the messenger back to its start page, for a manual retry. */
+    fun reload() {
+        failed = false
+        loading = true
+        instance?.reload()
+    }
+}

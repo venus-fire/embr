@@ -456,3 +456,15 @@ A build counts as good when `assembleDebug` exits 0 and
   official app has the same limit.
 - Picker geometry: row zero is centred on the touch point, the header sits above
   it, and the card's 4 dp inner padding is subtracted.
+
+### 0.11.1
+
+- `data/MessengerSession.kt` holds one `WebView` for the life of the process.
+  `MessagesScreen` used to own it, so leaving the tab disposed it and coming back
+  rebuilt the page, losing the conversation, the scroll position and the web
+  sign-in. The screen now re-attaches the same instance; `obtain` clears the old
+  parent first, because a view cannot have two, and `failed`/`loading` live in
+  the holder so a return does not flash a spinner. Nothing calls `destroy`.
+- Do not call `MessengerSession.obtain` from two places at once. `AnimatedContent`
+  composes one destination at a time, so only one `MessagesScreen` exists during
+  a transition; a second host would race for the same view.
