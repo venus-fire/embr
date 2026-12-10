@@ -99,9 +99,18 @@ fun TimelineScreen(
 
     LaunchedEffect(blog) { cache.load(listOf(blog), session) }
 
-    // Switching blogs from the title menu must not leave the reader halfway
-    // down a different blog's timeline.
-    LaunchedEffect(blog) { listState.scrollToItem(0) }
+    // Switching blogs from the title menu must not leave the reader halfway down
+    // a different blog's timeline. This has to remember the blog it last saw:
+    // the effect also runs on the first composition after a tab switch, and a
+    // plain LaunchedEffect(blog) therefore jumped the reader back to the top
+    // every time they returned to the tab.
+    var lastBlog by remember { mutableStateOf(blog) }
+    LaunchedEffect(blog) {
+        if (blog != lastBlog) {
+            listState.scrollToItem(0)
+            lastBlog = blog
+        }
+    }
 
     // A reblog marks this blog as stale. Keyed on the mark as well as the blog so
     // it fires both when the tab is opened and when a reblog lands while the

@@ -794,3 +794,10 @@ A build counts as good when `assembleDebug` exits 0 and
 - Notes gained `Modifier.animateItem` on each row, so a newly loaded page fades in
   and the rows below settle into place. It must wrap the row in a `Box`; `NoteRow`
   returns Unit, not a `Modifier`.
+
+### 0.26.9
+
+- The timeline's scroll-to-top effect keyed only on the blog, so it also ran on
+  the first composition after a tab switch and threw the reader back to the top.
+  It now compares against the blog it last saw and only resets when the blog
+  actually changes.
