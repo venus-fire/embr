@@ -140,6 +140,16 @@ fun ActivityScreen(
         }
     }
 
+    // The background check pushes new items into the cache. Take them while the
+    // reader is at the top; further down, a pull brings them in so the list does
+    // not jump under their finger.
+    val revision = AppCache.activityRevision.value
+    LaunchedEffect(revision) {
+        if (revision > 0 && listState.firstVisibleItemIndex <= 1) {
+            feed = AppCache.activity.value
+        }
+    }
+
     RememberPosition(positionKey, listState, feed.size)
 
     LaunchedEffect(listState, feed.size, nextBefore) {

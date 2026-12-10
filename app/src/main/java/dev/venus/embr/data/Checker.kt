@@ -34,6 +34,12 @@ object Checker {
         }
         val fresh = page.items.takeWhile { it.id != seen }
         if (fresh.isNotEmpty()) {
+            // Put what was found into the cache the Activity tab reads, so the tab
+            // is current without a pull of its own.
+            val known = AppCache.activity.value.mapTo(HashSet()) { it.id }
+            AppCache.activity.value = fresh.filterNot { it.id in known } + AppCache.activity.value
+            AppCache.activityRevision.value += 1
+            CacheWriter.saveNow()
             Notify.createChannels(context)
             Notify.showActivity(context, fresh, session.blogName)
         }

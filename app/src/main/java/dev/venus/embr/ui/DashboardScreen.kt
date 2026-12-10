@@ -101,7 +101,14 @@ fun DashboardScreen(
         val request = PostOpener.request ?: return@LaunchedEffect
         PostOpener.request = null
         runCatching { api.post(request.first, request.second, session) }
-            .getOrNull()?.let { openPost = it }
+            .getOrNull()
+            ?.let { openPost = it }
+            ?: run {
+                // Not every activity item points at a post that can be fetched:
+                // follows, asks and mentions have no post, and a deleted one cannot
+                // be read. The tab that shows the item is the useful place to land.
+                dev.venus.embr.data.Notify.Route.send("activity")
+            }
     }
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
     val actions = rememberPostActions(api, session)

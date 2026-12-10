@@ -1054,3 +1054,14 @@ Findings from a read-only audit, all closed:
   is a row with a chevron, and the sections now run Account, Appearance,
   Notifications, Filtered tags, Text size, Accessibility, Updates, Data, Feed
   order, About.
+
+### 0.31.3
+
+- The installer intent always carries `FLAG_ACTIVITY_NEW_TASK`. Launched into our
+  own task, the installer activity is destroyed when this app is replaced, which is
+  why its Done and Open screen closed itself. In its own task it survives.
+- `AppCache.activityRevision` is bumped by `Checker.checkActivity` when it finds
+  new items, and it merges them into `AppCache.activity`; the Activity tab takes
+  the new list when it is at the top.
+- A notification route that names a post which cannot be fetched (follows, asks, a
+  deleted post) now lands on the Activity tab instead of doing nothing.

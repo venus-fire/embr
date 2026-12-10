@@ -70,6 +70,9 @@ object AppCache {
     /** Row and pixel offset of the spot the tab button returns to. */
     val navReturnPos = mutableStateMapOf<String, Pair<Int, Int>>()
 
+    /** Bumped when the background check finds activity the screens should show. */
+    val activityRevision = androidx.compose.runtime.mutableStateOf(0)
+
     /** Turns a post id back into a row number, registered by each feed. */
     val resolvers = mutableMapOf<String, (String) -> Int?>()
 
@@ -84,6 +87,7 @@ object AppCache {
         positions.clear()
         topKeys.clear()
         navReturn.clear()
+        activityRevision.value = 0
         navReturnPos.clear()
     }
 }

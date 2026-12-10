@@ -358,7 +358,10 @@ object Updates {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 clipData = android.content.ClipData.newRawUri(null, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                // Always its own task. In our own task the installer is destroyed
+                // when this app is replaced, which is why its Done and Open screen
+                // closed itself instead of staying up.
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 setPackage(installerPackage)
                 component = android.content.ComponentName(
                     installerPackage,
