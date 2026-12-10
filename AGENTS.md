@@ -1124,3 +1124,10 @@ Findings from a read-only audit, all closed:
   restart. Coil evicts least recently used files, and `ImageCache.trim` deletes the
   oldest by mtime on launch and on every change, down to ninety percent of the cap.
   The row under it reports how much is on disk.
+
+### 0.32.0
+
+- Reaching the top of a feed now clears `AppCache.topKeys[key]` instead of leaving
+  the last post id there. The anchor at the top is the header row, which has no
+  post id, so the old id survived and the next launch resolved it and jumped back
+  down past the top the reader had chosen. A blank key is ignored on restore.

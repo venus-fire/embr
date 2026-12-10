@@ -176,7 +176,14 @@ fun RememberPosition(
                 if (dev.venus.embr.data.AppCache.positions[key] != position) {
                     dev.venus.embr.data.AppCache.positions[key] = position
                 }
-                if (id != null && dev.venus.embr.data.AppCache.topKeys[key] != id) {
+                // At the very top the anchor is the header row, which has no post
+                // id. The old id has to be cleared there, or the next launch finds
+                // it again and jumps back down past the top the reader chose.
+                if (index == 0) {
+                    if (dev.venus.embr.data.AppCache.topKeys[key] != "") {
+                        dev.venus.embr.data.AppCache.topKeys[key] = ""
+                    }
+                } else if (id != null && dev.venus.embr.data.AppCache.topKeys[key] != id) {
                     dev.venus.embr.data.AppCache.topKeys[key] = id
                 }
             }
