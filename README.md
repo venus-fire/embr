@@ -160,6 +160,20 @@ Download the APK from [Releases](../../releases) and open it. Android warns abou
 installing from outside the Play Store, which is expected because the app is not
 published there. Authorize your Tumblr account once, inside the app.
 
+## Bugs and feature requests
+
+Bugs and feature requests go to the [issue tracker](https://github.com/venus-fire/embr/issues). One issue per
+thing keeps them findable and keeps a fix attached to a single report.
+
+For a bug, say what you did, what you expected and what happened instead, and add
+the Embr version from Settings > About, the Android version and the phone model.
+Tumblr's own limits are worth reading in [Limits](#limits) first, because a feed
+that stops loading and an activity dot that will not clear are both Tumblr's
+behaviour, not a fault in the app.
+
+Feature requests are read and often built. Say which post or screen you mean and
+what you would do with the feature, which is more useful than a name for it.
+
 ## Build
 
 Requires JDK 21 and the Android SDK with platform 36. The Gradle wrapper is in the
