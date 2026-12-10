@@ -236,11 +236,10 @@ fun HomeScaffold(
                     }
                     savedOffsets[destination.key] = middle.index to 0
                 }
-                if (listState.firstVisibleItemIndex > 8) {
-                    crossFadeTo(listState, 0)
-                } else {
-                    listState.animateScrollToItem(0)
-                }
+                // Every jump is the same crossfade. A short animated scroll next
+                // to it felt sticky, and two different animations for one button
+                // is worse than one that is merely quick.
+                crossFadeTo(listState, 0)
             }
             } finally {
                 // The list moved itself. A jump read as a drag hid the bar, which

@@ -211,7 +211,11 @@ internal suspend fun crossFadeTo(
 /**
  * Keeps the restored row where it was put while the pictures above it finish
  * loading. A post with a dozen images grows in stages, and each growth pushes the
- * row off centre; this corrects the offset until the reader touches the screen.
+ * row off centre.
+ *
+ * It only moves the list when two measurements agree, and then waits before
+ * measuring again. Correcting on the first number it sees made the feed bounce,
+ * because a scroll lands a frame or two before the layout reflects it.
  */
 internal suspend fun holdAnchor(
     listState: androidx.compose.foundation.lazy.LazyListState,
@@ -219,14 +223,27 @@ internal suspend fun holdAnchor(
     maxMs: Long = 6_000,
 ) {
     val started = android.os.SystemClock.elapsedRealtime()
-    while (android.os.SystemClock.elapsedRealtime() - started < maxMs) {
-        kotlinx.coroutines.delay(250)
+    var previousDelta = 0
+    var corrections = 0
+    while (android.os.SystemClock.elapsedRealtime() - started < maxMs && corrections < 5) {
+        kotlinx.coroutines.delay(350)
         if (listState.isScrollInProgress) return
         val info = listState.layoutInfo
         val row = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
         val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
         val delta = (row.offset + row.size / 2) - center
-        if (kotlin.math.abs(delta) > 2) listState.scrollBy(delta.toFloat())
+        // Below this the eye cannot see it, and chasing pixels is what made it
+        // jitter.
+        if (kotlin.math.abs(delta) < 16) {
+            previousDelta = delta
+            continue
+        }
+        val agreed = kotlin.math.abs(delta - previousDelta) < 6
+        previousDelta = delta
+        if (!agreed) continue
+        listState.scrollBy(delta.toFloat())
+        corrections++
+        kotlinx.coroutines.delay(400)
     }
 }
 
