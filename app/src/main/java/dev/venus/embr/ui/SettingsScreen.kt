@@ -15,12 +15,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +35,7 @@ import dev.venus.embr.BuildConfig
 import dev.venus.embr.data.AppCache
 import dev.venus.embr.data.CacheStore
 import dev.venus.embr.data.ThemeCache
+import dev.venus.embr.data.UpdateState
 import kotlinx.coroutines.launch
 import dev.venus.embr.data.Session
 
@@ -89,6 +95,60 @@ fun SettingsScreen(
                     .clickable { onOpenTheme() }
                     .padding(vertical = 10.dp),
             )
+
+            Spacer(Modifier.height(12.dp))
+            SectionTitle("Updates")
+            val settings = LocalSettings.current
+            if (settings != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Check for updates",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = "Looks for a newer release on GitHub when the app starts.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.updatesEnabled,
+                        onCheckedChange = { settings.updatesEnabled = it },
+                    )
+                }
+                var checkResult by remember { mutableStateOf<String?>(null) }
+                Text(
+                    text = if (UpdateState.checking) "Checking" else "Check now",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            scope.launch {
+                                UpdateState.check(settings, BuildConfig.VERSION_NAME)
+                                checkResult = UpdateState.release?.let {
+                                    "Version ${it.version} is available."
+                                } ?: "You are on the newest version."
+                            }
+                        }
+                        .padding(vertical = 10.dp),
+                )
+                val result = checkResult ?: UpdateState.release?.let {
+                    "Version ${it.version} is available."
+                }
+                if (result != null) {
+                    Text(
+                        text = result,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
             Spacer(Modifier.height(12.dp))
             SectionTitle("Data")

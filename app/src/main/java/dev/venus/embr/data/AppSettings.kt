@@ -52,6 +52,25 @@ class AppSettings(context: Context) {
             prefs.edit().putBoolean(KEY_CUSTOM, value).apply()
         }
 
+    /** Whether the app looks for a newer release. */
+    var updatesEnabled: Boolean
+        get() = updatesEnabledState.value
+        set(value) {
+            updatesEnabledState.value = value
+            prefs.edit().putBoolean(KEY_UPDATES, value).apply()
+        }
+
+    /** The version the user chose to skip, if any. */
+    var skippedVersion: String
+        get() = prefs.getString(KEY_SKIPPED, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_SKIPPED, value).apply()
+            skippedVersionState.value = value
+        }
+
+    private val updatesEnabledState = mutableStateOf(prefs.getBoolean(KEY_UPDATES, true))
+    private val skippedVersionState = mutableStateOf(prefs.getString(KEY_SKIPPED, "").orEmpty())
+
     private val perBlogColorsState = mutableStateOf(prefs.getBoolean(KEY_PER_BLOG, true))
     private val materialYouState = mutableStateOf(prefs.getBoolean(KEY_MATERIAL_YOU, false))
     private val customPaletteState = mutableStateOf(prefs.getBoolean(KEY_CUSTOM, false))
@@ -126,6 +145,8 @@ class AppSettings(context: Context) {
         const val KEY_PER_BLOG = "per_blog_colors"
         const val KEY_MATERIAL_YOU = "material_you"
         const val KEY_CUSTOM = "custom_palette"
+        const val KEY_UPDATES = "updates_enabled"
+        const val KEY_SKIPPED = "skipped_version"
     }
 }
 

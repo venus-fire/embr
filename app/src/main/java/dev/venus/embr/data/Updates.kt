@@ -1,0 +1,187 @@
+package dev.venus.embr.data
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+@Serializable
+data class GhAsset(
+    val name: String = "",
+    @SerialName("browser_download_url") val url: String = "",
+    val size: Long = 0,
+)
+
+@Serializable
+data class GhRelease(
+    @SerialName("tag_name") val tag: String = "",
+    val name: String = "",
+    val body: String = "",
+    @SerialName("html_url") val htmlUrl: String = "",
+    val assets: List<GhAsset> = emptyList(),
+) {
+    /** The version this tag names, without the leading v. */
+    val version: String get() = tag.removePrefix("v").trim()
+
+    val apkUrl: String
+        get() = assets.firstOrNull { it.name.endsWith(".apk") }?.url ?: ""
+}
+
+/**
+ * Update state for the whole app. The check runs once per launch when updates
+ * are on, and the result is shown as a card on the dashboard rather than as a
+ * dialog, so it can be scrolled past or ignored.
+ */
+object UpdateState {
+    var checking by mutableStateOf(false)
+        private set
+    var release by mutableStateOf<GhRelease?>(null)
+        private set
+    var installing by mutableStateOf(false)
+        private set
+    var message by mutableStateOf<String?>(null)
+        private set
+
+    fun clearMessage() {
+        message = null
+    }
+
+    suspend fun check(settings: AppSettings, currentVersion: String) {
+        if (!settings.updatesEnabled) {
+            release = null
+            return
+        }
+        checking = true
+        val found = runCatching { Updates.latestRelease() }.getOrNull()
+        release = if (found != null && Updates.isNewer(found.version, currentVersion)) {
+            if (found.version == settings.skippedVersion) null else found
+        } else {
+            null
+        }
+        checking = false
+    }
+
+    fun skip(settings: AppSettings) {
+        release?.let { settings.skippedVersion = it.version }
+        release = null
+    }
+
+    fun stopAsking(settings: AppSettings) {
+        settings.updatesEnabled = false
+        release = null
+    }
+
+    suspend fun downloadAndInstall(context: Context) {
+        val found = release ?: return
+        if (found.apkUrl.isBlank()) {
+            message = "That release has no APK attached."
+            return
+        }
+        installing = true
+        message = null
+        runCatching { Updates.download(context, found.apkUrl) }
+            .onSuccess { file -> Updates.install(context, file) }
+            .onFailure { message = it.message ?: "the download failed" }
+        installing = false
+    }
+}
+
+object Updates {
+
+    private const val API = "https://api.github.com/repos/venus-fire/embr/releases/latest"
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .build()
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    suspend fun latestRelease(): GhRelease? = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(API)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "Embr-updater")
+            .build()
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IOException("GitHub answered ${response.code}")
+            json.decodeFromString<GhRelease>(body)
+        }
+    }
+
+    /** True when [candidate] is a later version than [current]. */
+    fun isNewer(candidate: String, current: String): Boolean {
+        val a = parts(candidate)
+        val b = parts(current)
+        for (index in 0 until maxOf(a.size, b.size)) {
+            val left = a.getOrElse(index) { 0 }
+            val right = b.getOrElse(index) { 0 }
+            if (left != right) return left > right
+        }
+        return false
+    }
+
+    private fun parts(version: String): List<Int> =
+        version.split('-', '+').first()
+            .split('.')
+            .map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+
+    suspend fun download(context: Context, url: String): File = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val target = File(dir, "embr-update.apk")
+        if (target.exists()) target.delete()
+        val request = Request.Builder().url(url).header("User-Agent", "Embr-updater").build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("download answered ${response.code}")
+            val body = response.body ?: throw IOException("empty download")
+            target.outputStream().use { out -> body.byteStream().copyTo(out) }
+        }
+        target
+    }
+
+    /**
+     * Hands the APK to the system installer. Android asks the user to confirm,
+     * which is the only way a sideloaded app can install an update.
+     */
+    fun install(context: Context, file: File) {
+        val uri: Uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.files",
+            file,
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+}
+
+/** A short-lived message shown above the navigation bar. */
+object Notices {
+    var message by mutableStateOf<String?>(null)
+        private set
+
+    fun show(text: String) {
+        message = text
+    }
+
+    fun clear() {
+        message = null
+    }
+}

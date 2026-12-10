@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.venus.embr.data.AppCache
+import dev.venus.embr.data.UpdateState
 import dev.venus.embr.data.InteractionIndex
 import dev.venus.embr.data.postKeyOf
 import dev.venus.embr.data.Session
@@ -116,6 +117,13 @@ fun HomeScaffold(
 
     // One read of /user/info per launch, so My blog can offer every blog on the
     // account and Likes knows which blog a like belongs to.
+    // One update check per launch. The result is a card on the dashboard, never
+    // a dialog.
+    val appSettings = LocalSettings.current
+    LaunchedEffect(session.token, appSettings) {
+        appSettings?.let { UpdateState.check(it, dev.venus.embr.BuildConfig.VERSION_NAME) }
+    }
+
     // Seed what this account already liked and reblogged, so the hearts and the
     // attribution are right without opening the Likes tab first.
     LaunchedEffect(session.token) {
@@ -279,6 +287,7 @@ fun HomeScaffold(
 
             if (!detailHost.isOpen) {
                 MiniAudioCard()
+                TransientNotice()
 
                 AnimatedVisibility(
                     visible = !barHidden,

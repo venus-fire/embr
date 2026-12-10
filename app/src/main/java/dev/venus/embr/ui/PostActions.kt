@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.venus.embr.data.AppCache
 import dev.venus.embr.data.InteractionIndex
+import dev.venus.embr.data.Notices
 import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
 import dev.venus.embr.data.TumblrPost
@@ -222,6 +223,7 @@ class PostActions internal constructor(
                 note = null
                 reblogDone = blog.ifBlank { session.blogName }
                 InteractionIndex.markReblogged(keyOf(post), blog.ifBlank { session.blogName })
+                Notices.show("Reblogged to ${blog.ifBlank { session.blogName }}")
             }.onFailure { failure ->
                 busy = false
                 note = failure.message ?: "could not reach Tumblr"
@@ -339,13 +341,11 @@ fun ReblogButton(
                     onDragStart = { local ->
                         val blogs = actions.pickerBlogs()
                         if (blogs.isEmpty()) return@detectDragGesturesAfterLongPress
-                        val cardHeightPx = headerPx + rowPx * blogs.size + marginPx
+                        // The finger lands on the first row: the header sits just
+                        // above it, so a release without any movement already
+                        // picks the first blog.
                         val anchorY = origin.y
-                        val top = if (anchorY - cardHeightPx > 0f) {
-                            anchorY - cardHeightPx
-                        } else {
-                            anchorY + sizePx.height + marginPx
-                        }
+                        val top = (anchorY - headerPx).coerceAtLeast(marginPx)
                         val left = (origin.x + sizePx.width / 2f - cardWidthPx / 2f)
                             .coerceIn(marginPx, screenWidthPx - cardWidthPx - marginPx)
                         actions.beginReblogPicker(

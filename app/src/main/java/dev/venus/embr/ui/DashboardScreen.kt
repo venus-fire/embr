@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.venus.embr.data.AppCache
+import dev.venus.embr.data.UpdateState
 import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
 import dev.venus.embr.data.TumblrPost
@@ -75,6 +76,7 @@ fun DashboardScreen(
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
     val actions = rememberPostActions(api, session)
+    val cardSettings = LocalSettings.current
     TrackTopLevelScroll(listState)
 
     var refreshing by remember(session.token) { mutableStateOf(false) }
@@ -178,6 +180,16 @@ fun DashboardScreen(
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (cardSettings != null && UpdateState.release != null) {
+                    item {
+                        UpdateCard(
+                            settings = cardSettings,
+                            currentVersion = dev.venus.embr.BuildConfig.VERSION_NAME,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+
                 item {
                     val openSettings = LocalOpenSettings.current
                     Column(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp)) {
