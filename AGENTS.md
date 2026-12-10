@@ -893,3 +893,15 @@ A build counts as good when `assembleDebug` exits 0 and
 - The fade is real now: `animate(1f, 0f, tween(170)) { alpha = it }` drives
   `FeedFade.alpha` frame by frame. The first version animated a value nothing
   drew and snapped the alpha at the end, which is a jumpcut.
+
+### 0.28.4
+
+- A jump measured the row straight after `scrollToItem`, when the layout still
+  held the previous rows, so the centring shift was arbitrary. It now waits for
+  the list to lay out, and the jump logs and retries once if the middle row is
+  not the post that was asked for.
+- `FeedScroll.navigating` is set for the duration of a jump, so
+  `TrackTopLevelScroll` does not read the move as a downward drag and the bar no
+  longer hides itself after the button is pressed.
+- The resolver carries `headerCount`, which it was missing: it returned a post
+  index where the list wanted a row index.

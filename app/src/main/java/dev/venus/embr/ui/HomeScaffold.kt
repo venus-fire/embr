@@ -203,6 +203,8 @@ fun HomeScaffold(
         val listState = stateFor(destination.key)
         val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 48
         scope.launch {
+            FeedScroll.navigating = true
+            try {
             if (atTop) {
                 // The post is looked up again rather than trusting a row number: a
                 // refresh and an app update both shift rows, and the reader wants
@@ -211,7 +213,18 @@ fun HomeScaffold(
                 val index = wanted?.let { AppCache.resolvers[destination.key]?.invoke(it) }
                     ?: savedOffsets[destination.key]?.first
                     ?: AppCache.positions[destination.key]?.first
-                if (index != null && index > 0) crossFadeTo(listState, index)
+                if (index != null && index > 0) {
+                    crossFadeTo(listState, index)
+                    // Prove the post landed: if the middle row is not the one that
+                    // was asked for, the index was wrong and the reader gets a
+                    // second, corrective jump instead of a random post.
+                    val landed = middleItem(listState)?.key as? String
+                    android.util.Log.i("Embr", "jump back wanted=$wanted landed=$landed row=$index")
+                    if (wanted != null && landed != null && landed != wanted) {
+                        val retry = AppCache.resolvers[destination.key]?.invoke(wanted)
+                        if (retry != null && retry > 0) crossFadeTo(listState, retry)
+                    }
+                }
             } else {
                 // Snapshot the post in the middle before jumping, so the tab can
                 // bring the reader back even after the feed is refetched.
@@ -226,6 +239,11 @@ fun HomeScaffold(
                 } else {
                     listState.animateScrollToItem(0)
                 }
+            }
+            } finally {
+                // The list moved itself. A jump read as a drag hid the bar, which
+                // is why it vanished after pressing the button.
+                FeedScroll.navigating = false
             }
         }
     }

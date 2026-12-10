@@ -46,6 +46,11 @@ fun TrackTopLevelScroll(listState: LazyListState) {
         var lastOffset = listState.firstVisibleItemScrollOffset
         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
             .collect { (index, offset) ->
+                if (FeedScroll.navigating) {
+                    lastIndex = index
+                    lastOffset = offset
+                    return@collect
+                }
                 val delta = when {
                     index != lastIndex -> (index - lastIndex) * 4
                     else -> offset - lastOffset
@@ -102,6 +107,7 @@ fun RememberPosition(
     androidx.compose.runtime.DisposableEffect(key) {
         dev.venus.embr.data.AppCache.resolvers[key] = { wanted ->
             (0 until itemCount).firstOrNull { itemKeyAt?.invoke(it) == wanted }
+                ?.plus(headerCount)
         }
         onDispose { dev.venus.embr.data.AppCache.resolvers.remove(key) }
     }
@@ -147,6 +153,11 @@ fun RememberPosition(
  * Fades the feed while it jumps. Scrolling hundreds of rows is slow whatever the
  * animation curve, so the move is a crossfade instead: out, jump, back in.
  */
+object FeedScroll {
+    /** Set while the app moves the list itself, so it is not read as a drag. */
+    var navigating = false
+}
+
 object FeedFade {
     val state = androidx.compose.runtime.mutableStateOf(1f)
     var alpha: Float
@@ -172,6 +183,10 @@ internal suspend fun crossFadeTo(
     FeedFade.alpha = 0f
     val target = index.coerceAtLeast(0)
     listState.scrollToItem(target)
+    // The layout is not updated by scrollToItem until the list lays out again, so
+    // measuring straight after it reads the previous rows and moves the list by a
+    // random amount. Give it a couple of frames.
+    kotlinx.coroutines.delay(48)
     if (target > 0) {
         // Centre the row while the feed is invisible, so it arrives where the
         // reader left it rather than pinned to the top edge.
