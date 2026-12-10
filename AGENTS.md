@@ -943,3 +943,11 @@ A build counts as good when `assembleDebug` exits 0 and
   (persisted), and returns to that row and offset. Jumping to the top and then
   killing the app therefore reopens at the top, because that is where the reader
   left it, with the button able to take them back down.
+
+### 0.29.1
+
+- The update handoff called `finish()` on the activity, which leaves an empty task
+  behind. The installer's Open button launches into that task and shows nothing
+  until the launcher is used. It now calls `moveTaskToBack(true)`, so the screen is
+  still given up but the task survives and Open resumes the app. MainActivity is
+  `singleTop` so a relaunch reuses it rather than stacking a second copy.

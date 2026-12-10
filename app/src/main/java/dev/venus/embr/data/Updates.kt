@@ -165,11 +165,10 @@ object Updates {
     fun closeBehindInstaller(context: Context) {
         val activity = context as? android.app.Activity
         if (activity != null) {
-            // Fade out instead of vanishing, so the handoff to the installer
-            // reads as the app stepping aside rather than dying.
-            activity.finish()
-            @Suppress("DEPRECATION")
-            activity.overridePendingTransition(0, android.R.anim.fade_out)
+            // Step back rather than finish. A finished activity leaves an empty
+            // task, and the installer's Open button then starts nothing until the
+            // launcher is used; keeping the task alive means Open resumes this app.
+            activity.moveTaskToBack(true)
         }
         // No process kill here. Killing the process a third of a second after the
         // intent was sent took the installer down with it often enough that the
