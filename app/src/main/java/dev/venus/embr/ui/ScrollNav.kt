@@ -137,6 +137,46 @@ fun RememberPosition(
     }
 }
 
+/**
+ * Fades the feed while it jumps. Scrolling hundreds of rows is slow whatever the
+ * animation curve, so the move is a crossfade instead: out, jump, back in.
+ */
+object FeedFade {
+    val state = androidx.compose.runtime.mutableStateOf(1f)
+    var alpha: Float
+        get() = state.value
+        set(value) { state.value = value }
+}
+
+/**
+ * Jumps to a row without the scroll cost: fade the feed out, move, fade in.
+ */
+internal suspend fun crossFadeTo(
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    index: Int,
+    fade: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>? = null,
+) {
+    val fader = fade ?: androidx.compose.animation.core.Animatable(1f)
+    fader.animateTo(0f, androidx.compose.animation.core.tween(130))
+    FeedFade.alpha = 0f
+    val target = index.coerceAtLeast(0)
+    listState.scrollToItem(target)
+    if (target > 0) {
+        // Centre the row while the feed is invisible, so it arrives where the
+        // reader left it rather than pinned to the top edge.
+        val info = listState.layoutInfo
+        val row = info.visibleItemsInfo.firstOrNull { it.index == target }
+        if (row != null) {
+            val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+            val delta = (row.offset + row.size / 2) - center
+            if (delta != 0) listState.scrollBy(delta.toFloat())
+        }
+    }
+    kotlinx.coroutines.delay(30)
+    FeedFade.alpha = 1f
+    fader.snapTo(1f)
+}
+
 /** The row nearest the middle of the viewport. */
 internal fun middleItem(
     listState: androidx.compose.foundation.lazy.LazyListState,

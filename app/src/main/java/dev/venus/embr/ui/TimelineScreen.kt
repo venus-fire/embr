@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import dev.venus.embr.data.AppCache
@@ -159,7 +160,11 @@ fun TimelineScreen(
             val page = api.blogPosts(blog, session = session)
             if (blog == session.blogName) InteractionIndex.recordReblogs(page.posts)
             AppCache.putTimeline(blog, page.posts)
-            FeedState.Ready(page.blog, page.posts, page.totalPosts)
+            // Keep the rows already loaded below the fresh top of the feed.
+            val before = (state as? FeedState.Ready)?.posts.orEmpty()
+            val freshIds = page.posts.mapTo(HashSet()) { it.idString.ifEmpty { it.id.toString() } }
+            val kept = before.filter { (it.idString.ifEmpty { it.id.toString() }) !in freshIds }
+            FeedState.Ready(page.blog, page.posts + kept, page.totalPosts)
         } catch (error: Exception) {
             // A refresh that fails over posts already on screen keeps the posts.
             // Showing a failure over content the reader can still use is worse
@@ -244,7 +249,7 @@ fun TimelineScreen(
 
             is FeedState.Ready -> LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = FeedFade.alpha },
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {

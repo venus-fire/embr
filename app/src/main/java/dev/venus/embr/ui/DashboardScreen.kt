@@ -50,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import dev.venus.embr.data.AppCache
 import dev.venus.embr.data.UpdateState
@@ -137,9 +138,15 @@ fun DashboardScreen(
                 "dashboard: ${page.size} posts, ${page.map { it.blogName }.distinct().size} blogs, " +
                     page.map { it.blogName }.distinct().take(6).joinToString(","),
             )
-            posts = page
-            AppCache.dashboard.value = page
-            exhausted = page.isEmpty()
+            // A refresh replaces the top of the feed, not the whole thing. The
+            // reader may be hundreds of rows down and those rows have to survive,
+            // or the position and the post count collapse to one page.
+            val freshIds = page.mapTo(HashSet()) { it.idString.ifEmpty { it.id.toString() } }
+            val kept = posts.filter { (it.idString.ifEmpty { it.id.toString() }) !in freshIds }
+            posts = page + kept
+            AppCache.dashboard.value = posts
+            dev.venus.embr.data.CacheWriter.saveNow()
+            exhausted = page.isEmpty() && posts.isEmpty()
         } catch (failure: Exception) {
             error = readableFailure(failure)
         }
@@ -224,7 +231,7 @@ fun DashboardScreen(
 
             else -> LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = FeedFade.alpha },
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {

@@ -873,3 +873,13 @@ A build counts as good when `assembleDebug` exits 0 and
   persisted, so the way back survives a refresh, an app update and a relaunch.
   `AppCache.resolvers` (registered by `RememberPosition`) turns the id back into
   a row, so the reader gets the post rather than an arithmetic guess.
+
+### 0.28.2
+
+- A refresh merges instead of replacing: the fresh page goes on top and the rows
+  already loaded stay below it, so the post count no longer collapses to 20 and a
+  return row beyond the first page still resolves. Same in the timeline.
+- Long jumps are a crossfade, not a scroll: `crossFadeTo` fades the feed out,
+  moves, centres the row and fades back in. `FeedFade.alpha` is applied to the
+  feed's `graphicsLayer`, because animating hundreds of rows stays janky however
+  the curve is set.

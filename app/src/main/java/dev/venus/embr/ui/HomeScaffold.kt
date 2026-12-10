@@ -211,7 +211,7 @@ fun HomeScaffold(
                 val index = wanted?.let { AppCache.resolvers[destination.key]?.invoke(it) }
                     ?: savedOffsets[destination.key]?.first
                     ?: AppCache.positions[destination.key]?.first
-                if (index != null && index > 0) centerOn(listState, index, animate = true)
+                if (index != null && index > 0) crossFadeTo(listState, index)
             } else {
                 // Snapshot the post in the middle before jumping, so the tab can
                 // bring the reader back even after the feed is refetched.
@@ -221,8 +221,8 @@ fun HomeScaffold(
                     }
                     savedOffsets[destination.key] = middle.index to 0
                 }
-                if (listState.firstVisibleItemIndex > 12) {
-                    listState.scrollToItem(0)
+                if (listState.firstVisibleItemIndex > 8) {
+                    crossFadeTo(listState, 0)
                 } else {
                     listState.animateScrollToItem(0)
                 }
