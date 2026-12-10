@@ -154,10 +154,13 @@ fun HomeScaffold(
             if (AppCache.likes.value.isNotEmpty()) {
                 AppCache.likes.value.forEach { InteractionIndex.markLiked(postKeyOf(it), true) }
             } else {
+                var seeded = 0
                 for (page in 0 until 5) {
                     val result = api.likes(session, offset = page * 20)
                     if (result.posts.isEmpty()) break
                     result.posts.forEach { InteractionIndex.markLiked(postKeyOf(it), true) }
+                    seeded += result.posts.size
+                    android.util.Log.i("Embr", "seeded $seeded likes")
                     if (result.posts.size < 20) break
                     kotlinx.coroutines.delay(250)
                 }

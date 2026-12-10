@@ -760,3 +760,13 @@ A build counts as good when `assembleDebug` exits 0 and
   `WindowInsets.ime` and stops composing the `NavigationBar` while the keyboard
   is up, so the content takes that height and the page's composer sits on the
   keyboard.
+
+### 0.26.5
+
+- Likes were never written to disk. The debounced save in `MainActivity` watched
+  the feeds, the themes and the follows, but not `InteractionIndex`, so a like
+  changed nothing the watcher could see and the snapshot kept its old copy of
+  `liked`. After a restart the map was empty, and the heart was hollow until
+  something else rewrote the cache. Both index maps are in the watcher now.
+- The launch seed logs how many likes it marked, so a failure there is visible in
+  `adb logcat -s Embr` instead of being silent.

@@ -131,6 +131,11 @@ private fun EmbrRoot() {
                 AppCache.likes.value.hashCode(),
                 AppCache.following.value.hashCode(),
                 ThemeCache.themes.hashCode(),
+                // Likes and reblogs live in their own index, which was missing
+                // from this list: a like changed nothing else, so nothing wrote
+                // the snapshot and the heart was hollow after a restart.
+                dev.venus.embr.data.InteractionIndex.liked.hashCode(),
+                dev.venus.embr.data.InteractionIndex.rebloggedTo.hashCode(),
             )
         }
             .collectLatest {
