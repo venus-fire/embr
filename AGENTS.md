@@ -916,3 +916,10 @@ A build counts as good when `assembleDebug` exits 0 and
   otherwise. It grants the content URI to the installer package explicitly, keeps
   `FLAG_ACTIVITY_NEW_TASK` for non-activity callers only, and logs which package it
   handed the APK to.
+
+### 0.28.6
+
+- `holdAnchor` keeps the restored or jumped-to row centred for up to six seconds
+  while images above it finish loading, correcting only when the reader is not
+  touching the list. A post with a dozen pictures grows in stages, and each stage
+  pushed the row off the mark.

@@ -220,6 +220,8 @@ fun HomeScaffold(
                     // second, corrective jump instead of a random post.
                     val landed = middleItem(listState)?.key as? String
                     android.util.Log.i("Embr", "jump back wanted=$wanted landed=$landed row=$index")
+                    // Pictures above the row keep loading for a few seconds.
+                    holdAnchor(listState, middleItem(listState)?.index ?: index)
                     if (wanted != null && landed != null && landed != wanted) {
                         val retry = AppCache.resolvers[destination.key]?.invoke(wanted)
                         if (retry != null && retry > 0) crossFadeTo(listState, retry)

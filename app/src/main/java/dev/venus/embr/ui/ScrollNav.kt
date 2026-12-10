@@ -123,6 +123,7 @@ fun RememberPosition(
             if (index != null) {
                 centerOn(listState, index, animate = false)
                 android.util.Log.i("Embr", "restored $key to row $index of $itemCount")
+                holdAnchor(listState, index)
             }
             restored.value = true
         }
@@ -205,6 +206,28 @@ internal suspend fun crossFadeTo(
         animationSpec = androidx.compose.animation.core.tween(220),
     ) { value, _ -> FeedFade.alpha = value }
     FeedFade.alpha = 1f
+}
+
+/**
+ * Keeps the restored row where it was put while the pictures above it finish
+ * loading. A post with a dozen images grows in stages, and each growth pushes the
+ * row off centre; this corrects the offset until the reader touches the screen.
+ */
+internal suspend fun holdAnchor(
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    index: Int,
+    maxMs: Long = 6_000,
+) {
+    val started = android.os.SystemClock.elapsedRealtime()
+    while (android.os.SystemClock.elapsedRealtime() - started < maxMs) {
+        kotlinx.coroutines.delay(250)
+        if (listState.isScrollInProgress) return
+        val info = listState.layoutInfo
+        val row = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+        val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+        val delta = (row.offset + row.size / 2) - center
+        if (kotlin.math.abs(delta) > 2) listState.scrollBy(delta.toFloat())
+    }
 }
 
 /** The row nearest the middle of the viewport. */
