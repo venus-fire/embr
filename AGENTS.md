@@ -395,3 +395,13 @@ A build counts as good when `assembleDebug` exits 0 and
   edges, so a drag at 2.5x moves the picture instead of changing pages.
 - Inline video thumbnails size from the same measured proportions as images;
   neither is cropped into a fixed band any more.
+
+### Two fixes worth remembering (0.6.2)
+
+- Viewer zoom runs on an `Animatable` with a 220 ms tween, and both offsets
+  animate alongside it, so a double tap eases in and zooms toward the point that
+  was tapped. Plain float state made it snap.
+- `MessagesScreen` raised its load warning from `onReceivedError`, which fires for
+  every failed subresource, so a blocked font or tracker warned over a messenger
+  that had loaded. Only `isForMainFrame` failures count now, and a new page load
+  clears the previous failure.

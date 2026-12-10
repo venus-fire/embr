@@ -65,6 +65,12 @@ fun MessagesScreen(modifier: Modifier = Modifier) {
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                            // A new attempt clears the previous failure.
+                            failed = false
+                            loading = true
+                        }
+
                         override fun onPageFinished(view: WebView?, url: String?) {
                             loading = false
                         }
@@ -74,8 +80,24 @@ fun MessagesScreen(modifier: Modifier = Modifier) {
                             request: android.webkit.WebResourceRequest?,
                             error: android.webkit.WebResourceError?,
                         ) {
-                            failed = true
-                            loading = false
+                            // Only the page itself counts. A blocked font, image or
+                            // tracker request fails constantly on a phone and used
+                            // to raise this warning over a messenger that had loaded.
+                            if (request?.isForMainFrame == true) {
+                                failed = true
+                                loading = false
+                            }
+                        }
+
+                        override fun onReceivedHttpError(
+                            view: WebView?,
+                            request: android.webkit.WebResourceRequest?,
+                            response: android.webkit.WebResourceResponse?,
+                        ) {
+                            if (request?.isForMainFrame == true && (response?.statusCode ?: 0) >= 400) {
+                                failed = true
+                                loading = false
+                            }
                         }
                     }
                     loadUrl("https://www.tumblr.com/messaging")

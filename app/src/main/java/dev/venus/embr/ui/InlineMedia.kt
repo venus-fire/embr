@@ -41,6 +41,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.getValue
@@ -403,12 +407,14 @@ fun ImageViewer(
     )
     var dragY by remember { mutableStateOf(0f) }
     var savingAll by remember { mutableStateOf(false) }
+    // The zoom is animated so a double tap eases in and out instead of snapping.
+    val scaleAnim = remember { Animatable(1f) }
+    val zoomSpec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
     val density = LocalDensity.current
     val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
     val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var scale by remember { mutableStateOf(1f) }
     var offsetX by remember { mutableStateOf(0f) }
     var offsetY by remember { mutableStateOf(0f) }
     val save = rememberSaver()
@@ -421,13 +427,13 @@ fun ImageViewer(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = (1f - dragY / 1400f).coerceIn(0.4f, 1f)))
-                .pointerInput(pagerState.currentPage, scale) {
-                    if (scale > 1f) {
+                .pointerInput(pagerState.currentPage, scaleAnim.value) {
+                    if (scaleAnim.value > 1f) {
                         detectDragGestures { change, pan ->
                             // Pan stops at the screen edges rather than letting
                             // the picture be dragged into empty space.
-                            val limitX = screenWidthPx * (scale - 1f) / 2f
-                            val limitY = screenHeightPx * (scale - 1f) / 2f
+                            val limitX = screenWidthPx * (scaleAnim.value - 1f) / 2f
+                            val limitY = screenHeightPx * (scaleAnim.value - 1f) / 2f
                             offsetX = (offsetX + pan.x).coerceIn(-limitX, limitX)
                             offsetY = (offsetY + pan.y).coerceIn(-limitY, limitY)
                             change.consume()
@@ -449,7 +455,7 @@ fun ImageViewer(
             HorizontalPager(
                 state = pagerState,
                 // While zoomed the drag belongs to panning, not to paging.
-                userScrollEnabled = scale <= 1f,
+                userScrollEnabled = scaleAnim.value <= 1f,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { translationY = dragY },
@@ -461,20 +467,35 @@ fun ImageViewer(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
+                            scaleX = scaleAnim.value
+                            scaleY = scaleAnim.value
                             translationX = offsetX
                             translationY = offsetY
                         }
-                        .pointerInput(images[page].url, scale) {
+                        .pointerInput(images[page].url, scaleAnim.value) {
                             detectTapGestures(
-                                onDoubleTap = {
-                                    if (scale > 1f) {
-                                        scale = 1f
-                                        offsetX = 0f
-                                        offsetY = 0f
+                                onDoubleTap = { tap ->
+                                    if (scaleAnim.value > 1f) {
+                                        scope.launch {
+                                            launch { animate(offsetX, 0f, animationSpec = zoomSpec) { v, _ -> offsetX = v } }
+                                            launch { animate(offsetY, 0f, animationSpec = zoomSpec) { v, _ -> offsetY = v } }
+                                            scaleAnim.animateTo(1f, zoomSpec)
+                                        }
                                     } else {
-                                        scale = 2.5f
+                                        // Zoom towards the point that was tapped, so
+                                        // the detail under the finger stays under it.
+                                        val target = 2.5f
+                                        val limitX = screenWidthPx * (target - 1f) / 2f
+                                        val limitY = screenHeightPx * (target - 1f) / 2f
+                                        val toX = ((screenWidthPx / 2f) - tap.x) * (target - 1f)
+                                        val toY = ((screenHeightPx / 2f) - tap.y) * (target - 1f)
+                                        val endX = toX.coerceIn(-limitX, limitX)
+                                        val endY = toY.coerceIn(-limitY, limitY)
+                                        scope.launch {
+                                            launch { animate(offsetX, endX, animationSpec = zoomSpec) { v, _ -> offsetX = v } }
+                                            launch { animate(offsetY, endY, animationSpec = zoomSpec) { v, _ -> offsetY = v } }
+                                            scaleAnim.animateTo(target, zoomSpec)
+                                        }
                                     }
                                 },
                                 onLongPress = { save(images[page].url, false, false) },
