@@ -239,6 +239,7 @@ fun HomeScaffold(
                         blogChoices = AppCache.myBlogs.value.map { it.name }
                             .ifEmpty { listOf(myBlog) },
                         onChooseBlog = { chosen -> myBlog = chosen },
+                        allowPosting = true,
                     )
 
                     EmbrDestination.Activity -> ActivityScreen(

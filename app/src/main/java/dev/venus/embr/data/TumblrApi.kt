@@ -275,6 +275,40 @@ class TumblrApi(
         }
     }
 
+    /**
+     * Creates a post on the account's blog. [fields] carries the content for the
+     * type: title and body for text, quote and source for a quote, url, title and
+     * description for a link. Tags go in as a comma separated string.
+     */
+    suspend fun createPost(
+        session: Session,
+        blog: String,
+        type: String,
+        fields: Map<String, String>,
+    ) = withContext(Dispatchers.IO) {
+        val base = "https://api.tumblr.com/v2/blog/$blog/post"
+        val params = linkedMapOf("type" to type).apply { putAll(fields) }
+        val form = okhttp3.FormBody.Builder()
+            .apply { params.forEach { (key, value) -> add(key, value) } }
+            .build()
+        val signer = OAuth1(apiKey, consumerSecret, session.token, session.tokenSecret)
+        val request = Request.Builder()
+            .url(base.toHttpUrl())
+            .post(form)
+            .header(
+                "Authorization",
+                signer.authorizationHeader("POST", base, bodyParams = params),
+            )
+            .header("User-Agent", USER_AGENT)
+            .build()
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("post answered ${response.code}: ${body.take(300)}")
+            }
+        }
+    }
+
     /** Deletes a post from the account's own blog. */
     suspend fun deletePost(session: Session, blog: String, postId: String) =
         withContext(Dispatchers.IO) {

@@ -429,3 +429,13 @@ A build counts as good when `assembleDebug` exits 0 and
   fields that type has; delete sends `post/delete`.
 - A photo reblog can arrive with no trail and no `reblogged_*` fields; the source
   blog is read from `parent_post_url` instead, which is the only record of it.
+
+### 0.10.0
+
+- New post from the plus in the My blog header: text, quote and link, with tags.
+  `POST /v2/blog/{blog}/post` with the type's own fields, form body, signed.
+- The picker puts row zero's top edge at the touch point, so the header is clear
+  of the finger.
+- Deleting a post removes it from the feed and the cache immediately through
+  `PostDetailScreen`'s `onDeleted`, instead of waiting for the next refresh.
+- Creating a post clears that blog's cached timeline so the new post is fetched.

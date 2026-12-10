@@ -95,6 +95,7 @@ fun PostDetailScreen(
     api: TumblrApi,
     session: Session,
     onBack: () -> Unit,
+    onDeleted: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
@@ -446,6 +447,7 @@ fun PostDetailScreen(
                                 deleteBusy = false
                                 confirmDelete = false
                                 Notices.show("Post deleted")
+                                onDeleted(post.idString.ifEmpty { post.id.toString() })
                                 onBack()
                             }.onFailure {
                                 deleteBusy = false

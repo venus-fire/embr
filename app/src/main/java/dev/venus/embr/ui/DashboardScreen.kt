@@ -288,6 +288,13 @@ fun DashboardScreen(
                         session = session,
                         actions = actions,
                         onBack = { openPost = null },
+                        onDeleted = { id ->
+                            val remaining = posts.filterNot {
+                                it.idString.ifEmpty { it.id.toString() } == id
+                            }
+                            posts = remaining
+                            AppCache.dashboard.value = remaining
+                        },
                     )
                 }
             }

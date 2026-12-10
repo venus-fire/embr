@@ -382,11 +382,10 @@ fun ReblogButton(
                 fun openAt(local: Offset) {
                     val blogs = actions.pickerBlogs()
                     if (blogs.isEmpty()) return
-                    // Row zero is centred on the point that was touched, not on
-                    // the top of the button, so pressing low in the icon still
-                    // lands inside the first row.
+                    // The header sits above the touch point and row zero starts
+                    // exactly there, so the first blog is under the finger.
                     val touchY = origin.y + local.y
-                    val top = (touchY - headerPx - rowPx / 2f).coerceAtLeast(marginPx)
+                    val top = (touchY - headerPx).coerceAtLeast(marginPx)
                     val left = (origin.x + sizePx.width / 2f - cardWidthPx / 2f)
                         .coerceIn(marginPx, screenWidthPx - cardWidthPx - marginPx)
                     actions.beginReblogPicker(

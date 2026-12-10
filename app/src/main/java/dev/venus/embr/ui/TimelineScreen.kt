@@ -24,6 +24,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -75,8 +76,10 @@ fun TimelineScreen(
     onOpenFollowing: (() -> Unit)? = null,
     blogChoices: List<String> = emptyList(),
     onChooseBlog: ((String) -> Unit)? = null,
+    allowPosting: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    var showNewPost by remember { mutableStateOf(false) }
     var state by remember(blog) {
         val cached = AppCache.timeline(blog)
         mutableStateOf(if (cached.isEmpty()) FeedState.Loading else FeedState.Ready(null, cached, cached.size))
@@ -203,6 +206,11 @@ fun TimelineScreen(
                         onOpenFollowing = onOpenFollowing,
                         blogChoices = blogChoices,
                         onChooseBlog = onChooseBlog,
+                        onNewPost = if (allowPosting) {
+                            { showNewPost = true }
+                        } else {
+                            null
+                        },
                     )
                 }
                 items(current.posts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
@@ -248,6 +256,16 @@ fun TimelineScreen(
                 Surface(color = MaterialTheme.colorScheme.background) {
                     PostDetailScreen(
                         post = shown,
+                        onDeleted = { id ->
+                            val current = state as? FeedState.Ready
+                            if (current != null) {
+                                val remaining = current.posts.filterNot {
+                                    it.idString.ifEmpty { it.id.toString() } == id
+                                }
+                                state = current.copy(posts = remaining)
+                                AppCache.putTimeline(blog, remaining)
+                            }
+                        },
                         colors = cardColors(
                             blog = shown.blogName.ifBlank { blog },
                             theme = cache.themeOf(shown.blogName.ifBlank { blog }),
@@ -262,6 +280,20 @@ fun TimelineScreen(
             }
         }
     }
+
+    if (showNewPost) {
+        NewPostDialog(
+            api = api,
+            session = session,
+            onDismiss = { showNewPost = false },
+            onPosted = {
+                showNewPost = false
+                // Drop the cached copy so the new post is fetched, not guessed.
+                AppCache.putTimeline(blog, emptyList())
+                attempt++
+            },
+        )
+    }
 }
 
 @Composable
@@ -274,6 +306,7 @@ fun BlogHeader(
     onOpenFollowing: (() -> Unit)? = null,
     blogChoices: List<String> = emptyList(),
     onChooseBlog: ((String) -> Unit)? = null,
+    onNewPost: (() -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp)) {
@@ -314,6 +347,15 @@ fun BlogHeader(
                 }
             }
             Spacer(Modifier.weight(1f))
+            if (onNewPost != null) {
+                IconButton(onClick = onNewPost) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = "New post",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (onOpenLikes != null) {
                 IconButton(onClick = onOpenLikes) {
                     Icon(
