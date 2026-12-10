@@ -926,15 +926,9 @@ A build counts as good when `assembleDebug` exits 0 and
 
 ### 0.28.7
 
-- `holdAnchor` was correcting on the first measurement it took, which is taken
-  before the list has laid out the move it just made, so the feed bounced up and
-  down. It now needs two measurements to agree within 6 px, ignores anything under
-  16 px, waits 400 ms after a correction and stops after five.
-
-### 0.28.7
-
-- `holdAnchor` waits for two agreeing measurements, ignores differences under
-  16 px and caps itself at five corrections with a pause after each. Correcting on
-  the first reading made the feed bounce, because a scroll lands before its layout.
+- `holdAnchor` was correcting on the first measurement it took, which happens
+  before the list has laid out the move it just made, so the feed bounced. It now
+  needs two agreeing measurements, ignores differences under 16 px, waits 400 ms
+  after a correction and stops after five.
 - Short jumps use the same crossfade as long ones. The animated short scroll felt
   sticky beside it and the button should do one thing.
