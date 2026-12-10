@@ -21,7 +21,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -143,12 +146,21 @@ fun TransientNotice(modifier: Modifier = Modifier) {
     val maxY = screenHeightPx - with(density) { 150.dp.toPx() }
     val y = dev.venus.embr.data.Notices.anchorY.coerceIn(8f, maxY)
 
+    // Anchor coordinates are window coordinates; this card is nested, so its own
+    // window origin comes back off them, the same way the reblog picker does.
+    var origin by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
+    }
+
     Card(
         modifier = modifier
+            .onGloballyPositioned { coordinates ->
+                origin = coordinates.localToWindow(androidx.compose.ui.geometry.Offset.Zero)
+            }
             .offset {
                 androidx.compose.ui.unit.IntOffset(
-                    x.toInt(),
-                    y.toInt(),
+                    (x - origin.x).toInt(),
+                    (y - origin.y).toInt(),
                 )
             }
             .width(210.dp),

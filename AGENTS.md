@@ -315,7 +315,9 @@ A build counts as good when `assembleDebug` exits 0 and
   `color_*` and `per_blog_colors`. `AppSettings.migrateLegacyKeys` copies 0.1.0's
   British-spelled keys once so an upgrade keeps the palette.
 - The Messages tab is a WebView on tumblr.com/messaging. There is still no
-  messaging API; the screen says so, and the second sign-in is the price.
+  messaging API. It does not ask for a second sign-in: the OAuth consent WebView
+  leaves the tumblr.com session cookie in the same jar, so the messenger opens
+  already signed in.
 
 ### Persistence, media viewer, audio and the blog picker (2026-12-09)
 
@@ -528,3 +530,20 @@ A build counts as good when `assembleDebug` exits 0 and
   platform's own behaviour at 300 ms.
 - Two companion objects cannot coexist on one class; the new constants were
   merged into the existing `companion object` on `AppSettings`.
+
+### 0.16.0
+
+- **The picker and the notice were drawn in the wrong place because of nested
+  coordinates.** Both take window coordinates from `localToWindow`, but both are
+  composed inside padded containers (status bar, nav bar). Each now records its
+  own `localToWindow(Offset.Zero)` with `onGloballyPositioned` and subtracts it
+  before offsetting. This is why the header kept landing under the finger no
+  matter how `topPx` was tuned.
+- The dashboard header carries the account's avatar at
+  `https://api.tumblr.com/v2/blog/{blog}/avatar/128`, 34 dp, circular.
+- Installing an update closes the app behind the system installer:
+  `Updates.closeBehindInstaller` finishes the task and ends the process after
+  1.2 s. Returning to a stale window that no longer matches the code was worse.
+- The Messages tab needs no second sign-in, and the README, the screen's comment
+  and the notes say so now. The OAuth consent WebView leaves the tumblr.com
+  cookie in the same jar.

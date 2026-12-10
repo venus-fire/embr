@@ -47,9 +47,10 @@ downloaded update to the system installer.
 - No crash reporting. If it breaks, it breaks quietly on your phone.
 - No push notifications.
 - **No messaging API exists.** The Messages tab loads Tumblr's own web messenger
-  in a WebView, and signing in there is separate from Embr's access, because the
-  public API exposes no messaging endpoint and reaching the web client's internal
-  one would mean shipping your Tumblr session cookie.
+  in a WebView. It needs no second sign-in: the OAuth consent step happens in the
+  same WebView, so the Tumblr web session cookie is already there when the
+  messenger opens. The page does stay alive for the whole app session, so the
+  conversation you were reading is still there after a tab switch.
 
 ## Install
 

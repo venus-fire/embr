@@ -106,6 +106,10 @@ object UpdateState {
             .onSuccess { file ->
                 Updates.install(context, file)
                 message = "Preparing the install"
+                // The system installer takes over the screen from here. The app
+                // closes itself behind it, so the install lands on a cold start
+                // instead of on a stale window that no longer matches its code.
+                Updates.closeBehindInstaller(context)
             }
             .onFailure { message = it.message ?: "the download failed" }
         installing = false
@@ -124,6 +128,22 @@ object Updates {
     private val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true
+    }
+
+    /**
+     * Step out of the way of the installer. The activity is finished and the
+     * process ends shortly after, which is what the user expects: the update
+     * screen is the last thing they see of this version.
+     */
+    fun closeBehindInstaller(context: Context) {
+        val activity = context as? android.app.Activity
+        if (activity != null) {
+            activity.finishAndRemoveTask()
+        }
+        // Let the installer window own the screen before the process goes.
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }, 1200)
     }
 
     suspend fun latestRelease(): GhRelease? = withContext(Dispatchers.IO) {

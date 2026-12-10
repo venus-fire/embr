@@ -532,7 +532,19 @@ fun ReblogPickerOverlay() {
     val rowHeight = with(LocalDensity.current) { picker.rowHeightPx.toDp() }
     val cardWidth = with(LocalDensity.current) { picker.widthPx.toDp() }
 
-    Box(Modifier.fillMaxSize()) {
+    // The picker's numbers are window coordinates, so the container's own window
+    // origin has to come back off them. Without this, being nested inside any
+    // padded layout (status bar, navigation bar) draws the card that far down the
+    // screen, which is why the header sat under the finger.
+    var containerOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coordinates ->
+                containerOrigin = coordinates.localToWindow(androidx.compose.ui.geometry.Offset.Zero)
+            },
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -545,7 +557,12 @@ fun ReblogPickerOverlay() {
                 fadeIn(animationSpec = tween(120)),
             exit = scaleOut(targetScale = 0.95f) + fadeOut(),
             modifier = Modifier
-                .offset { IntOffset(picker.leftPx.roundToInt(), picker.topPx.roundToInt()) },
+                .offset {
+                    IntOffset(
+                        (picker.leftPx - containerOrigin.x).roundToInt(),
+                        (picker.topPx - containerOrigin.y).roundToInt(),
+                    )
+                },
         ) {
         Card(
             modifier = Modifier.width(cardWidth),
