@@ -14,8 +14,13 @@ upgraded, and its saved token does not carry across.
 
 ```bash
 export ANDROID_HOME=$HOME/Android/Sdk
-~/.local/opt/gradle/gradle-8.14.3/bin/gradle --no-daemon --console=plain assembleDebug
+./gradlew --no-daemon --console=plain :app:assembleDebug
 ```
+
+The Gradle wrapper is committed and pins 8.14.3, so the wrapper is the way in.
+The system Gradle at `~/.local/opt/gradle/gradle-8.14.3/bin/gradle` still works
+and is what generated the wrapper; the first `./gradlew` run downloads its own
+distribution into `~/.gradle/wrapper/dists`.
 
 Artifact: `app/build/outputs/apk/debug/app-debug.apk`, about 18 MB debug.
 
