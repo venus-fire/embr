@@ -752,3 +752,11 @@ A build counts as good when `assembleDebug` exits 0 and
   feed-order paragraph used "rather than", which house style bans. The hex field
   hint was a fragment. The continuous-checks paragraph said "keeps the app awake
   enough", which names a feeling, and now names the mechanism.
+
+### 0.26.4
+
+- The dead band between the messenger's input row and the keyboard was the
+  bottom bar's own layout slot, not a page problem. `HomeScaffold` measures
+  `WindowInsets.ime` and stops composing the `NavigationBar` while the keyboard
+  is up, so the content takes that height and the page's composer sits on the
+  keyboard.

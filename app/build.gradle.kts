@@ -34,8 +34,8 @@ android {
         applicationId = "dev.venus.embr"
         minSdk = 26
         targetSdk = 36
-        versionCode = 46
-        versionName = "0.26.3"
+        versionCode = 47
+        versionName = "0.26.4"
 
         buildConfigField("String", "TUMBLR_CONSUMER_KEY", "\"${secret("tumblr.consumerKey")}\"")
         buildConfigField("String", "TUMBLR_CONSUMER_SECRET", "\"${secret("tumblr.consumerSecret")}\"")

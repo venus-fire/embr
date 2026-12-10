@@ -12,6 +12,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
@@ -117,6 +119,12 @@ fun HomeScaffold(
     var myBlog by remember(session.token) { mutableStateOf(ownBlog) }
     val detailHost = remember { DetailHost() }
     var barHidden by remember { mutableStateOf(false) }
+
+    // With the keyboard up the bar would keep reserving its own height below the
+    // content, which shows as a dead band between a page's own input row and the
+    // keyboard. Take it out of the layout entirely while the keyboard is open.
+    val density = LocalDensity.current
+    val keyboardUp = WindowInsets.ime.getBottom(density) > 0
 
     // The bar is hidden by feed scrolling. A tab that does not scroll (Messages,
     // Settings) would inherit that state and never bring it back, so changing
@@ -348,7 +356,7 @@ fun HomeScaffold(
                 }
             }
 
-            if (!detailHost.isOpen) {
+            if (!detailHost.isOpen && !keyboardUp) {
                 MiniAudioCard()
 
                 AnimatedVisibility(
