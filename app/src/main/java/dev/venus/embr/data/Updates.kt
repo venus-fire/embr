@@ -110,14 +110,29 @@ object UpdateState {
             progress = if (total > 0) (done.toFloat() / total.toFloat()) else -1f
         } }
             .onSuccess { file ->
-                Updates.install(context, file)
-                message = "Preparing the install"
-                // The system installer takes over the screen from here. The app
-                // closes itself behind it, so the install lands on a cold start
-                // instead of on a stale window that no longer matches its code.
-                Updates.closeBehindInstaller(context)
+                val launched = Updates.install(context, file)
+                if (launched) {
+                    message = "Preparing the install"
+                    // The system installer takes over the screen from here. The
+                    // app closes behind it, so the install lands on a cold start
+                    // rather than on a window that no longer matches its code.
+                    Updates.closeBehindInstaller(context)
+                } else {
+                    // Backgrounded, so Android blocked the installer. Hand it over
+                    // as a notification instead of showing an error.
+                    Notify.createChannels(context)
+                    Notify.showInstallReady(context, file)
+                    message = "Downloaded. Tap the notification to install it."
+                }
             }
-            .onFailure { message = it.message ?: "the download failed" }
+            .onFailure {
+                message = if (it is java.io.IOException) {
+                    "The download did not finish. Check the connection."
+                } else {
+                    it.message ?: "the download failed"
+                }
+                android.util.Log.w("Embr", "update download failed: ${it.message}")
+            }
         installing = false
         progress = -1f
     }
@@ -224,7 +239,13 @@ object Updates {
      * directly. The system still shows its own confirm screen, which is the only
      * way a sideloaded app can install anything.
      */
-    fun install(context: Context, file: File) {
+    /**
+     * Hands the APK to the system installer. Returns false when Android refuses
+     * to start an activity from the background, which is the normal case if the
+     * download finished while another app was in front. The caller then falls
+     * back to a notification instead of pretending it worked.
+     */
+    fun install(context: Context, file: File): Boolean {
         val uri: Uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.files",
@@ -243,7 +264,13 @@ object Updates {
         if (installer != null) {
             intent.setPackage(installer.activityInfo.packageName)
         }
-        context.startActivity(intent)
+        return runCatching {
+            context.startActivity(intent)
+            true
+        }.getOrElse { failure ->
+            android.util.Log.w("Embr", "installer refused: ${failure.message}")
+            false
+        }
     }
 
 }

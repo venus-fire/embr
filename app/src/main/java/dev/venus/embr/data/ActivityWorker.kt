@@ -56,6 +56,7 @@ class ActivityWorker(
             Notify.showActivity(applicationContext, fresh, session.blogName)
         }
         settings.lastActivityId = newest
+
         return Result.success()
     }
 

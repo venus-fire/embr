@@ -617,3 +617,20 @@ A build counts as good when `assembleDebug` exits 0 and
   stay hidden rather than sitting at a fake zero.
 - Both the dashboard card and Settings draw a `LinearProgressIndicator` plus a
   percentage while installing.
+
+### 0.21.0
+
+- Settings draws a download bar whenever `UpdateState.installing`, determinate
+  when the server sends a length and indeterminate when it does not.
+- `Updates.install` returns false when Android refuses a background activity
+  start (API 29+ after the download finishes with another app in front). The app
+  then posts an `updates` notification with the installer as its intent instead
+  of surfacing the exception, and does not close itself.
+- Post detail bars carry `BlogAvatar`.
+- `MainActivity.onCreate` calls `MessengerSession.obtain` when a session exists,
+  so the messenger page starts loading at launch.
+- **Direct message notifications were investigated and are not implemented.**
+  `https://www.tumblr.com/svc/conversations` answers 401 to a request carrying
+  the WebView's cookies, and 401 again with `Authorization: Bearer` from
+  `sessionStorage.krakenSession` (52 chars). The web client authenticates with
+  something not reachable from a background worker, so no DM notification ships.

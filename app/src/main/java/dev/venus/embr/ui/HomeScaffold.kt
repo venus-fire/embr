@@ -201,6 +201,11 @@ fun HomeScaffold(
                         }
                     }
 
+                    value == "messages" -> {
+                        stack.clear()
+                        stack.add(EmbrDestination.Messages)
+                    }
+
                     value == "activity" -> {
                         stack.clear()
                         stack.add(EmbrDestination.Activity)

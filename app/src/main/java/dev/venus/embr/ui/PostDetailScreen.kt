@@ -378,12 +378,22 @@ fun PostDetailScreen(
                             tint = accent,
                         )
                     }
-                    Text(
-                        text = post.blogName,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f).clickable { openBlog(post.blogName) },
-                    )
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (post.blogName.isNotBlank()) {
+                            Box(Modifier.padding(end = 8.dp)) {
+                                BlogAvatar(blog = post.blogName, size = 34.dp)
+                            }
+                        }
+                        Text(
+                            text = post.blogName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.clickable { openBlog(post.blogName) },
+                        )
+                    }
                     if (actions != null) {
                         IconButton(onClick = { actions.toggleLike(post) }) {
                             Icon(

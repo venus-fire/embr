@@ -25,6 +25,7 @@ import dev.venus.embr.R
 object Notify {
 
     const val CHANNEL_ACTIVITY = "activity"
+    const val CHANNEL_UPDATES = "updates"
     private const val ACTIVITY_ID = 4101
 
     /** Where a tap should land, read by MainActivity when the app is opened. */
@@ -53,6 +54,16 @@ object Notify {
             enableVibration(false)
         }
         manager.createNotificationChannel(activity)
+        val updates = NotificationChannel(
+            CHANNEL_UPDATES,
+            "Updates",
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = "A new version is ready to install."
+            enableVibration(false)
+        }
+        manager.createNotificationChannel(updates)
+
     }
 
     /**
@@ -94,6 +105,40 @@ object Notify {
             .build()
         runCatching {
             NotificationManagerCompat.from(context).notify(ACTIVITY_ID, notification)
+        }
+    }
+
+    /**
+     * An APK that finished downloading while the app was in the background. Android
+     * will not let a background app open the installer, so the tap does it.
+     */
+    fun showInstallReady(context: Context, file: java.io.File) {
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            context,
+            context.packageName + ".files",
+            file,
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            clipData = android.content.ClipData.newRawUri(null, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            77,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Embr update ready")
+            .setContentText("Tap to install the new version.")
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .build()
+        runCatching {
+            NotificationManagerCompat.from(context).notify(4102, notification)
         }
     }
 

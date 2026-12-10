@@ -24,6 +24,7 @@ import androidx.compose.runtime.snapshotFlow
 import dev.venus.embr.data.AppCache
 import dev.venus.embr.data.ActivityWorker
 import dev.venus.embr.data.AppSettings
+import dev.venus.embr.data.MessengerSession
 import dev.venus.embr.data.Notify
 import dev.venus.embr.data.CacheStore
 import dev.venus.embr.data.ThemeCache
@@ -52,6 +53,12 @@ class MainActivity : ComponentActivity() {
         readRoute(intent)
         Notify.createChannels(this)
         ActivityWorker.sync(this)
+        // Start the messenger page loading now, so the first visit to Messages is
+        // not a cold page load. It needs the web session cookie, which only
+        // exists after sign-in.
+        if (CredentialStore(this).load() != null) {
+            MessengerSession.obtain(this)
+        }
         setContent {
             val settings = remember { AppSettings(applicationContext) }
             EmbrTheme(settings) {

@@ -170,17 +170,31 @@ fun SettingsScreen(
                             },
                         )
                     }
-                    if (UpdateState.installing && UpdateState.progress >= 0f) {
-                        Spacer(Modifier.height(8.dp))
-                        androidx.compose.material3.LinearProgressIndicator(
-                            progress = { UpdateState.progress },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.outlineVariant,
-                        )
+                    if (UpdateState.installing) {
+                        Spacer(Modifier.height(10.dp))
+                        if (UpdateState.progress >= 0f) {
+                            androidx.compose.material3.LinearProgressIndicator(
+                                progress = { UpdateState.progress },
+                                modifier = Modifier.fillMaxWidth().height(8.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.outlineVariant,
+                            )
+                        } else {
+                            // No content length from the server: show motion
+                            // rather than a bar stuck at zero.
+                            androidx.compose.material3.LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth().height(8.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.outlineVariant,
+                            )
+                        }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "${(UpdateState.progress * 100).toInt()}% of the download",
+                            text = if (UpdateState.progress >= 0f) {
+                                "${(UpdateState.progress * 100).toInt()}% downloaded"
+                            } else {
+                                "Downloading"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
