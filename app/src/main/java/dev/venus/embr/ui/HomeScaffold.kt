@@ -179,8 +179,15 @@ fun HomeScaffold(
         }
     }
 
-    BackHandler(enabled = stack.size > 1) {
-        stack.removeAt(stack.lastIndex)
+    // Back closes whatever is open; on a tab that is not the first one it
+    // returns to the dashboard instead of leaving the app.
+    BackHandler(enabled = stack.size > 1 || stack.last() != EmbrDestination.Dashboard) {
+        if (stack.size > 1) {
+            stack.removeAt(stack.lastIndex)
+        } else {
+            stack.clear()
+            stack.add(EmbrDestination.Dashboard)
+        }
     }
 
     CompositionLocalProvider(

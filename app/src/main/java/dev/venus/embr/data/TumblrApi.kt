@@ -24,6 +24,10 @@ class TumblrApi(
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
+        // Tumblr sends explicit nulls for fields it does not use on a type, such
+        // as link_author on a text post. Without this, one null in one post fails
+        // the whole page.
+        coerceInputValues = true
         isLenient = true
     }
 

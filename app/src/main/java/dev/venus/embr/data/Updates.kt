@@ -121,7 +121,10 @@ object Updates {
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
 
     suspend fun latestRelease(): GhRelease? = withContext(Dispatchers.IO) {
         val request = Request.Builder()

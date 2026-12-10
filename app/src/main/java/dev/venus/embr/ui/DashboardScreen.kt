@@ -104,7 +104,7 @@ fun DashboardScreen(
             AppCache.dashboard.value = page
             exhausted = page.isEmpty()
         } catch (failure: Exception) {
-            error = failure.message ?: failure::class.simpleName ?: "request failed"
+            error = readableFailure(failure)
         }
         loading = false
         // Cleared here, not by watching a flag: with cards on screen the feed
@@ -299,5 +299,20 @@ fun DashboardScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * A reason a person can act on. A serialization failure means Tumblr sent a
+ * shape this build does not know, which is worth saying plainly; the raw parser
+ * message goes to logcat instead of the screen.
+ */
+internal fun readableFailure(failure: Throwable): String {
+    android.util.Log.w("Embr", "feed failed: ${failure::class.java.simpleName}: ${failure.message}")
+    return when (failure) {
+        is kotlinx.serialization.SerializationException ->
+            "Tumblr sent something this build could not read. Updating may fix it."
+        is java.io.IOException -> "Could not reach Tumblr. Check the connection."
+        else -> failure.message ?: failure::class.java.simpleName ?: "request failed"
     }
 }

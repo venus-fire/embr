@@ -500,3 +500,16 @@ A build counts as good when `assembleDebug` exits 0 and
   the dashboard card to do anything about it. `UpdateState.release` is null when
   the version is current or skipped, so the button only appears when there is
   something to install.
+
+### 0.14.0
+
+- **`coerceInputValues = true` on every `Json` block.** Tumblr sends explicit
+  nulls for the fields a type does not use (`link_author: null` on a link post,
+  `photos: null` on a text post), and one null failed the entire page with
+  `Unexpected 'null' value instead of string literal at path:
+  $.response.posts[4].link_author`. `TumblrPostDecodeTest` covers the link post
+  and the null list shapes.
+- Back on any tab that is not the dashboard returns to the dashboard instead of
+  leaving the app. A pushed screen still pops first.
+- Feed failures show a sentence a person can act on; the raw parser message goes
+  to logcat from `readableFailure`.
