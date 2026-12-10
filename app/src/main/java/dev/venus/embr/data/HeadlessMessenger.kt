@@ -32,13 +32,16 @@ object HeadlessMessenger {
         val names = jar.split("; ").filter { it.isNotBlank() }
             .map { it.substringBefore("=") }
         val raw = inspect(context, 30_000) ?: "no answer from the page"
-        val title = Regex("\\\"title\\\":\\\"(.*?)\\\"").find(raw)?.groupValues?.getOrNull(1)
-        val head = Regex("\\\"head\\\":\\\"(.*?)\\\"").find(raw)?.groupValues?.getOrNull(1)
+        // evaluateJavascript hands back a JSON-encoded string, so the quotes are
+        // escaped once more than the text itself.
+        val text = raw.replace("\\\"", "\"").trim('"')
+        val title = Regex("\"title\":\"(.*?)\"").find(text)?.groupValues?.getOrNull(1)
+        val head = Regex("\"head\":\"(.*?)\"").find(text)?.groupValues?.getOrNull(1)
         return buildString {
             append("cookies: ")
             append(if (names.isEmpty()) "none" else names.joinToString(","))
             append(" | title: ")
-            append(title ?: "?")
+            append(title ?: text.take(110))
             append(" | text: ")
             append(head?.take(90) ?: "-")
         }
