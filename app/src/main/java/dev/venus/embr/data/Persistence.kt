@@ -1,5 +1,8 @@
 package dev.venus.embr.data
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+
 import android.content.Context
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +77,31 @@ class CacheStore(context: Context) {
     suspend fun clear() = withContext(Dispatchers.IO) {
         runCatching { file.delete() }
         Unit
+    }
+}
+
+/**
+ * Writes the cache as soon as something worth keeping changes, instead of
+ * waiting for the debounced save. Image rows, appended pages and scroll
+ * positions all go through here, so a kill straight after scrolling still finds
+ * them on disk.
+ */
+object CacheWriter {
+
+    private var store: CacheStore? = null
+    private val lock = kotlinx.coroutines.sync.Mutex()
+
+    fun attach(context: android.content.Context) {
+        if (store == null) store = CacheStore(context)
+    }
+
+    fun saveNow() {
+        val target = store ?: return
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            lock.withLock {
+                runCatching { target.save(snapshotCache()) }
+            }
+        }
     }
 }
 

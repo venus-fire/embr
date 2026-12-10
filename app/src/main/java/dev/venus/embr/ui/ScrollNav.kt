@@ -96,6 +96,7 @@ fun RememberPosition(
         if (!restored.value && itemCount > 0) {
             if (saved != null && saved.first > 0 && saved.first < itemCount) {
                 listState.scrollToItem(saved.first, saved.second)
+                android.util.Log.i("Embr", "restored $key to row ${saved.first} of $itemCount")
             }
             restored.value = true
         }

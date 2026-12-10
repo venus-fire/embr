@@ -97,12 +97,6 @@ fun DashboardScreen(
 
     var refreshing by remember(session.token) { mutableStateOf(false) }
 
-    // Remember where the reader is, so a cold start returns them here.
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { position -> AppCache.positions["dashboard"] = position }
-    }
-
 
     LaunchedEffect(posts) {
         cache.load(posts.map { it.blogName }.distinct(), session)
@@ -152,6 +146,7 @@ fun DashboardScreen(
                 // Every loaded page has to reach the cache: the reader's saved
                 // position points into this list after a restart.
                 AppCache.dashboard.value = posts
+                dev.venus.embr.data.CacheWriter.saveNow()
                 exhausted = fresh.isEmpty()
             } catch (failure: Exception) {
                 error = failure.message ?: "could not load more"

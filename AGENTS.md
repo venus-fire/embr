@@ -829,3 +829,16 @@ A build counts as good when `assembleDebug` exits 0 and
   first `(0, 0)` emission overwrite the saved row before the restore ran.
 - Positions save on their own watcher with a 150 ms debounce, so a kill straight
   after scrolling keeps the place instead of waiting out the 1.5 s feed debounce.
+
+### 0.27.2
+
+- `HomeScaffold` was composed before the saved cache finished loading, so the
+  feeds started empty, fetched a first page, and `RememberPosition` captured a
+  null saved row. The shell now waits for `cacheLoaded`, which is what a cold
+  start needed to land on the saved row with the pages that were saved.
+- Images have a disk cache: `EmbrApp` implements `ImageLoaderFactory` with a
+  256 MB `DiskCache` under `filesDir/image-cache`, so posts scrolled past keep
+  their pictures across restarts and re-open offline.
+- `CacheWriter.saveNow()` writes the cache off the main thread, serialised by a
+  mutex, and is called when a feed appends a page and when a scroll row changes,
+  so a kill right after scrolling keeps both the pages and the row.

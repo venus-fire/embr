@@ -176,6 +176,7 @@ fun TimelineScreen(
                     val merged = current.posts + fresh
                     state = FeedState.Ready(current.blog ?: page.blog, merged, page.totalPosts)
                     AppCache.putTimeline(blog, merged)
+                    dev.venus.embr.data.CacheWriter.saveNow()
                 }
             loadingMore = false
         }

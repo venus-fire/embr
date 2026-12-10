@@ -172,6 +172,11 @@ private fun EmbrRoot() {
 
         session == null -> SignInScreen(onSignIn = { signingIn = true })
 
+        // The shell has to wait for the saved snapshot. Composed before it, the
+        // feeds start empty, fetch a first page, and read a scroll position that
+        // has not been loaded yet, which is why a cold start landed at the top.
+        !cacheLoaded -> Box(Modifier.fillMaxSize())
+
         else -> HomeScaffold(
             api = api,
             session = session!!,
