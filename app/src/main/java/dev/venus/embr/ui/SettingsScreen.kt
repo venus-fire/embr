@@ -247,8 +247,8 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = "Checks your activity feed about every fifteen minutes " +
-                                "and notifies you when something happens on your posts.",
+                            text = "Checks your activity feed and your messages about every fifteen "
+                                + "minutes, and notifies you when something new arrives.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -313,8 +313,8 @@ fun SettingsScreen(
                 Text(
                     text = "Fifteen minutes is Android's floor, and the system decides the " +
                         "exact moment, so a notification can arrive late under battery saver. " +
-                        "Direct messages are not included: Tumblr has no messaging API, so " +
-                        "there is nothing a background check could read.",
+                        "Unread messages are read from the Messages tab's own page, and only " +
+                        "while that tab is signed in.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

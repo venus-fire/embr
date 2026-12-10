@@ -674,3 +674,9 @@ A build counts as good when `assembleDebug` exits 0 and
   offscreen WebView does inherit the session. The earlier null was a scrape that
   found no `(N)` badge, plus a diagnostics string that forgot to unescape the
   evaluateJavascript payload.
+
+### 0.23.2
+
+- Verified on the Tank Mini: the page's own fetch answers 200 and the count parses,
+  reporting 0 unread. The setting's text is corrected to say messages are
+  included, and that they come from the signed-in Messages page.
