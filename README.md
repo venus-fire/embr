@@ -47,10 +47,10 @@ downloaded update to the system installer.
 - No crash reporting. If it breaks, it breaks quietly on your phone.
 - No push notifications.
 - **No messaging API exists.** The Messages tab loads Tumblr's own web messenger
-  in a WebView. It needs no second sign-in: the OAuth consent step happens in the
-  same WebView, so the Tumblr web session cookie is already there when the
-  messenger opens. The page does stay alive for the whole app session, so the
-  conversation you were reading is still there after a tab switch.
+  in a WebView, and it does need a sign-in of its own: Tumblr's web session is
+  separate from the OAuth token the rest of the app uses, and the page shows its
+  login form the first time. Once signed in there, the page stays alive for the
+  whole app session, so the conversation you were reading survives a tab switch.
 
 ## Install
 

@@ -643,3 +643,21 @@ A build counts as good when `assembleDebug` exits 0 and
   field built by `buildBlogUrl`, which appends `.tumblr.com`. The button hides
   itself on her own blog.
 - It appears in the post detail bar and in the blog profile header.
+
+### 0.22.0
+
+- The Messages tab does need its own sign-in after all. Tumblr's web session is
+  not the OAuth token, and the page showed its login form on the device even
+  though the tab had been described as already signed in. README, the screen
+  comment and this file are corrected.
+- Direct message notifications, second attempt: `data/HeadlessMessenger.kt`
+  opens `https://www.tumblr.com/messaging` in a WebView built with the
+  application context, waits for `onPageFinished` plus four seconds, and reads
+  the badge back with `evaluateJavascript`. Counts come from a leading `(N)` in
+  the title or a `=> N` in an aria-label match. A page whose title says Login
+  answers null, so a signed-out tab notifies nothing. `ActivityWorker` compares
+  the count with `AppSettings.lastUnreadMessages`, which starts at -1 so the
+  first run only records a baseline.
+- The in-app page and the headless one share the cookie jar but not the JS state,
+  so the headless read only produces a number once the messenger has been signed
+  in and the session cookie is present.

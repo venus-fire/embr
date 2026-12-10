@@ -30,8 +30,8 @@ import dev.venus.embr.data.MessengerSession
  * Shipping the session cookie inside the app would hand full account control to
  * anyone who unpacks the APK, so this screen loads Tumblr's own web messenger in
  * a WebView instead. It is the real conversation view, with its real features,
- * and it needs no second sign-in: the OAuth consent step runs in this same
- * WebView, so the Tumblr session cookie is already present.
+ * and it does need a sign-in of its own: Tumblr's web session is separate from the
+ * OAuth token the rest of the app uses.
  *
  * The WebView belongs to [MessengerSession] and outlives this screen. Switching
  * tabs detaches it and coming back re-attaches the same page, so the

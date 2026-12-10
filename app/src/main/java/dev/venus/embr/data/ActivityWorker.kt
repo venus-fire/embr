@@ -45,6 +45,19 @@ class ActivityWorker(
         val newest = page.items.firstOrNull()?.id.orEmpty()
         if (newest.isBlank()) return Result.success()
 
+        // Direct messages are checked whether or not the activity feed has
+        // anything new, and a first run only records where things stand.
+        val unread = HeadlessMessenger.unreadCount(applicationContext)
+        android.util.Log.i("Embr", "dm count = " + unread)
+        if (unread != null) {
+            val previous = settings.lastUnreadMessages
+            if (previous >= 0 && unread > previous) {
+                Notify.createChannels(applicationContext)
+                Notify.showMessages(applicationContext, unread)
+            }
+            settings.lastUnreadMessages = unread
+        }
+
         val seen = settings.lastActivityId
         if (seen.isBlank()) {
             settings.lastActivityId = newest
@@ -56,7 +69,6 @@ class ActivityWorker(
             Notify.showActivity(applicationContext, fresh, session.blogName)
         }
         settings.lastActivityId = newest
-
         return Result.success()
     }
 

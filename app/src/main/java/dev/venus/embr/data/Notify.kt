@@ -26,6 +26,7 @@ object Notify {
 
     const val CHANNEL_ACTIVITY = "activity"
     const val CHANNEL_UPDATES = "updates"
+    const val CHANNEL_MESSAGES = "messages"
     private const val ACTIVITY_ID = 4101
 
     /** Where a tap should land, read by MainActivity when the app is opened. */
@@ -63,6 +64,13 @@ object Notify {
             enableVibration(false)
         }
         manager.createNotificationChannel(updates)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_MESSAGES,
+                "Messages",
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply { description = "Unread direct messages." },
+        )
 
     }
 
@@ -140,6 +148,32 @@ object Notify {
         runCatching {
             NotificationManagerCompat.from(context).notify(4102, notification)
         }
+    }
+
+    /** New direct messages. Tapping opens the Messages tab. */
+    fun showMessages(context: Context, count: Int) {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(MainActivity.EXTRA_ROUTE, "messages")
+            data = Uri.parse("embr://messages")
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            91,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(
+                if (count == 1) "1 unread conversation" else "$count unread conversations",
+            )
+            .setContentText("Open Messages to read them.")
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(4103, notification) }
     }
 
     /** "userblog liked your post", which is the shape Tumblr itself uses. */

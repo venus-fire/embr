@@ -75,6 +75,13 @@ class AppSettings(context: Context) {
             prefs.edit().putString(KEY_LAST_ACTIVITY, value).apply()
         }
 
+    /** Unread conversations at the last check, so only new ones notify. */
+    var lastUnreadMessages: Int
+        get() = prefs.getInt(KEY_UNREAD, -1)
+        set(value) {
+            prefs.edit().putInt(KEY_UNREAD, value).apply()
+        }
+
     /**
      * How long two taps may be apart and still count as a double tap, in
      * milliseconds. The platform's own value is fixed at 300 ms, which is too
@@ -181,6 +188,7 @@ class AppSettings(context: Context) {
 
         private const val KEY_BACKGROUND = "background_checks"
         private const val KEY_LAST_ACTIVITY = "last_activity_id"
+        private const val KEY_UNREAD = "last_unread_messages"
         private const val KEY_DOUBLE_TAP = "double_tap_window_ms"
         const val KEY_PER_BLOG = "per_blog_colors"
         const val KEY_MATERIAL_YOU = "material_you"
