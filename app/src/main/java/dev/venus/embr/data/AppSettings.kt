@@ -60,6 +60,19 @@ class AppSettings(context: Context) {
             prefs.edit().putBoolean(KEY_UPDATES, value).apply()
         }
 
+    /**
+     * How long two taps may be apart and still count as a double tap, in
+     * milliseconds. The platform's own value is fixed at 300 ms, which is too
+     * quick for some hands.
+     */
+    var doubleTapWindowMs: Int
+        get() = doubleTapWindowState.value
+        set(value) {
+            val clamped = value.coerceIn(MIN_DOUBLE_TAP_MS, MAX_DOUBLE_TAP_MS)
+            doubleTapWindowState.value = clamped
+            prefs.edit().putInt(KEY_DOUBLE_TAP, clamped).apply()
+        }
+
     /** The version the user chose to skip, if any. */
     var skippedVersion: String
         get() = prefs.getString(KEY_SKIPPED, "").orEmpty()
@@ -68,6 +81,10 @@ class AppSettings(context: Context) {
             skippedVersionState.value = value
         }
 
+    private val doubleTapWindowState = mutableStateOf(
+        prefs.getInt(KEY_DOUBLE_TAP, DEFAULT_DOUBLE_TAP_MS)
+            .coerceIn(MIN_DOUBLE_TAP_MS, MAX_DOUBLE_TAP_MS),
+    )
     private val updatesEnabledState = mutableStateOf(prefs.getBoolean(KEY_UPDATES, true))
     private val skippedVersionState = mutableStateOf(prefs.getString(KEY_SKIPPED, "").orEmpty())
 
@@ -141,7 +158,12 @@ class AppSettings(context: Context) {
 
     private fun prefix(role: ThemeRole) = "color_${role.key}"
 
-    private companion object {
+    companion object {
+        const val MIN_DOUBLE_TAP_MS = 150
+        const val MAX_DOUBLE_TAP_MS = 900
+        const val DEFAULT_DOUBLE_TAP_MS = 300
+
+        private const val KEY_DOUBLE_TAP = "double_tap_window_ms"
         const val KEY_PER_BLOG = "per_blog_colors"
         const val KEY_MATERIAL_YOU = "material_you"
         const val KEY_CUSTOM = "custom_palette"

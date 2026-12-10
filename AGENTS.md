@@ -513,3 +513,18 @@ A build counts as good when `assembleDebug` exits 0 and
   leaving the app. A pushed screen still pops first.
 - Feed failures show a sentence a person can act on; the raw parser message goes
   to logcat from `readableFailure`.
+
+### 0.15.0
+
+- Settings > Accessibility has a slider for the double-tap window, 150 to 900 ms
+  in 50 ms steps, default 300 (`AppSettings.doubleTapWindowMs`, prefs key
+  `double_tap_window_ms`).
+- `PostCard` no longer uses `combinedClickable` for double tap to like; its
+  timeout is the platform's fixed 300 ms. The card runs `detectTapGestures` and
+  decides with `SystemClock.uptimeMillis()` against the setting. A first tap
+  starts a delayed single-tap open of `window + 16` ms, cancelled if a second tap
+  lands inside the window. **So single tap to open is now delayed by the window,
+  by design**; that is the cost of a configurable double tap and it matches the
+  platform's own behaviour at 300 ms.
+- Two companion objects cannot coexist on one class; the new constants were
+  merged into the existing `companion object` on `AppSettings`.

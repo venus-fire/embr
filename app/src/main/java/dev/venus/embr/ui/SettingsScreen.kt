@@ -36,6 +36,8 @@ import dev.venus.embr.BuildConfig
 import dev.venus.embr.data.AppCache
 import dev.venus.embr.data.CacheStore
 import dev.venus.embr.data.ThemeCache
+import kotlin.math.roundToInt
+import dev.venus.embr.data.AppSettings
 import dev.venus.embr.data.UpdateState
 import kotlinx.coroutines.launch
 import dev.venus.embr.data.Session
@@ -178,6 +180,36 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            SectionTitle("Accessibility")
+            if (settings != null) {
+                // Remembered in settings, so the slider keeps its place while
+                // this screen is open.
+                var doubleTapWindow by remember { mutableStateOf(settings.doubleTapWindowMs) }
+                Text(
+                    text = "Double tap to like",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = "Two taps within $doubleTapWindow ms count as a double tap. A " +
+                        "longer window is easier on the hands, but a single tap takes that " +
+                        "long to open a post.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                androidx.compose.material3.Slider(
+                    value = doubleTapWindow.toFloat(),
+                    onValueChange = { value ->
+                        doubleTapWindow = value.roundToInt()
+                        settings.doubleTapWindowMs = doubleTapWindow
+                    },
+                    valueRange = AppSettings.MIN_DOUBLE_TAP_MS.toFloat()..
+                        AppSettings.MAX_DOUBLE_TAP_MS.toFloat(),
+                    steps = 14,
+                )
             }
 
             Spacer(Modifier.height(12.dp))

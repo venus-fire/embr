@@ -4,6 +4,11 @@ import android.text.Html
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import dev.venus.embr.data.AppSettings
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +35,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -72,17 +78,42 @@ fun PostCard(
     val accent = colors?.accent ?: MaterialTheme.colorScheme.primary
     val container = colors?.container ?: MaterialTheme.colorScheme.surfaceVariant
 
+    val doubleTapWindowMs = LocalSettings.current?.doubleTapWindowMs
+        ?: AppSettings.DEFAULT_DOUBLE_TAP_MS
+    val tapScope = rememberCoroutineScope()
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .then(
                 when {
                     // A double tap likes the post, which is the gesture the
-                    // official app uses, so single tap still opens it.
-                    onDoubleTap != null -> Modifier.combinedClickable(
-                        onClick = { onClick?.invoke() },
-                        onDoubleClick = onDoubleTap,
-                    )
+                    // official app uses, so single tap still opens it. The gap
+                    // between the taps is ours, not the platform's 300 ms.
+                    onDoubleTap != null -> Modifier.pointerInput(
+                        onDoubleTap,
+                        doubleTapWindowMs,
+                    ) {
+                        var firstTapAt = 0L
+                        detectTapGestures(onTap = {
+                            val now = android.os.SystemClock.uptimeMillis()
+                            if (firstTapAt != 0L && now - firstTapAt <= doubleTapWindowMs) {
+                                firstTapAt = 0L
+                                onDoubleTap.invoke()
+                            } else {
+                                firstTapAt = now
+                                // Opening waits for the window to pass, because
+                                // until then this could still be a double tap.
+                                tapScope.launch {
+                                    delay(doubleTapWindowMs.toLong() + 16L)
+                                    if (firstTapAt == now) {
+                                        firstTapAt = 0L
+                                        onClick?.invoke()
+                                    }
+                                }
+                            }
+                        })
+                    }
 
                     onClick != null -> Modifier.clickable(onClick = onClick)
                     else -> Modifier
