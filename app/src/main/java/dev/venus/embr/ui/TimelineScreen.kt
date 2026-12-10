@@ -102,7 +102,13 @@ fun TimelineScreen(
 
     // Remember where the reader is, keyed by the destination so My blog and a
     // blog opened from a card keep separate places.
-    RememberPosition(positionKey, listState, (state as? FeedState.Ready)?.posts?.size ?: 0)
+    RememberPosition(
+        positionKey,
+        listState,
+        (state as? FeedState.Ready)?.posts?.size ?: 0,
+    ) { index ->
+        (state as? FeedState.Ready)?.posts?.getOrNull(index)?.idString?.ifEmpty { null }
+    }
 
     // Switching blogs from the title menu must not leave the reader halfway down
     // a different blog's timeline. This has to remember the blog it last saw:
@@ -121,6 +127,16 @@ fun TimelineScreen(
     // it fires both when the tab is opened and when a reblog lands while the
     // reader is already on it. Nothing is fetched for a tab that is not composed.
     val staleMark = AppCache.revisions[blog]
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val settings = remember(appContext) { dev.venus.embr.data.AppSettings(appContext) }
+    val blocked = settings.blockedTags
+    val readyPosts = (state as? FeedState.Ready)?.posts.orEmpty()
+    val visiblePosts = remember(readyPosts, blocked) {
+        if (blocked.isEmpty()) readyPosts else readyPosts.filter { post ->
+            post.tags.none { tag -> blocked.any { it.equals(tag, ignoreCase = true) } }
+        }
+    }
+
     LaunchedEffect(blog, staleMark) {
         if ((staleMark ?: 0) > 0) {
             AppCache.revisions[blog] = 0
@@ -251,7 +267,7 @@ fun TimelineScreen(
                         },
                     )
                 }
-                items(current.posts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
+                items(visiblePosts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
                     PostCard(
                         post = post,
                         colors = cardColors(

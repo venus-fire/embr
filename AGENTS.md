@@ -842,3 +842,22 @@ A build counts as good when `assembleDebug` exits 0 and
 - `CacheWriter.saveNow()` writes the cache off the main thread, serialised by a
   mutex, and is called when a feed appends a page and when a scroll row changes,
   so a kill right after scrolling keeps both the pages and the row.
+
+### 0.28.0
+
+- Search: `SearchScreen` has one field and two modes. "This feed" filters the
+  loaded posts in memory by blog, title, summary and tags. "All of Tumblr" calls
+  `api.tagged`, which is `GET /v2/tagged?tag=` and takes the consumer key alone
+  (probed: 200, no user token, no signing). The search button sits beside the
+  gear on the dashboard.
+- Filtered tags: `AppSettings.blockedTags` is a `Set<String>` in prefs, edited in
+  Settings. Dashboard and timeline drop a post carrying any blocked tag before
+  it reaches the list, and results in the search screen are filtered the same
+  way.
+- Tapping any blog avatar opens it in the image viewer at 512 px.
+- Scroll restore now uses the post id that was at the top (`AppCache.topKeys`)
+  rather than an index and pixel offset, because rows change height as pictures
+  arrive and a pixel offset lands half a post out.
+- The dashboard tab button shows a down arrow when tapping it would return you to
+  the row you left, and falls back to the row saved on disk when a refresh has
+  replaced the feed.

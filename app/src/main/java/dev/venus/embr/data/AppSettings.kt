@@ -52,6 +52,25 @@ class AppSettings(context: Context) {
             prefs.edit().putBoolean(KEY_CUSTOM, value).apply()
         }
 
+    /**
+     * Tags hidden from every feed. Compared without case; a post carrying any of
+     * them is dropped before it reaches the list.
+     */
+    val blockedTags: Set<String>
+        get() = blockedTagsState.value
+
+    fun addBlockedTag(tag: String) {
+        val clean = tag.trim().trimStart('#').lowercase()
+        if (clean.isEmpty()) return
+        blockedTagsState.value = blockedTagsState.value + clean
+        prefs.edit().putStringSet(KEY_BLOCKED_TAGS, blockedTagsState.value).apply()
+    }
+
+    fun removeBlockedTag(tag: String) {
+        blockedTagsState.value = blockedTagsState.value - tag
+        prefs.edit().putStringSet(KEY_BLOCKED_TAGS, blockedTagsState.value).apply()
+    }
+
     /** Whether the app looks for a newer release. */
     var updatesEnabled: Boolean
         get() = updatesEnabledState.value
@@ -135,6 +154,10 @@ class AppSettings(context: Context) {
             prefs.edit().putString(KEY_SKIPPED, value).apply()
             skippedVersionState.value = value
         }
+
+    private val blockedTagsState = mutableStateOf(
+        prefs.getStringSet(KEY_BLOCKED_TAGS, emptySet()).orEmpty().toSet(),
+    )
 
     private val backgroundChecksState = mutableStateOf(prefs.getBoolean(KEY_BACKGROUND, false))
     // Compose only re-runs a composable when state it read changes, so these two
@@ -243,6 +266,7 @@ class AppSettings(context: Context) {
         private const val KEY_CONTINUOUS = "continuous_checks"
         private const val KEY_FONT_SCALE = "font_scale"
         private const val KEY_DOUBLE_TAP = "double_tap_window_ms"
+private const val KEY_BLOCKED_TAGS = "blocked_tags"
         const val KEY_PER_BLOG = "per_blog_colors"
         const val KEY_MATERIAL_YOU = "material_you"
         const val KEY_CUSTOM = "custom_palette"

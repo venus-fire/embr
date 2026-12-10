@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -490,6 +491,26 @@ class TumblrApi(
     }
 
     /** The signed-in dashboard. Needs the user token; the consumer key alone answers 401. */
+    /**
+     * Posts carrying a tag, across all of Tumblr. Public: the consumer key is
+     * enough, no user token, and no signing.
+     */
+    suspend fun tagged(tag: String, limit: Int = 20, before: Long? = null): List<TumblrPost> =
+        withContext(Dispatchers.IO) {
+            val url = "https://api.tumblr.com/v2/tagged".toHttpUrl().newBuilder()
+                .addQueryParameter("tag", tag)
+                .addQueryParameter("limit", limit.toString())
+                .addQueryParameter("api_key", apiKey)
+                .apply { if (before != null) addQueryParameter("before", before.toString()) }
+                .build()
+            val response = client.newCall(Request.Builder().url(url).get().build()).execute()
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) error("search failed: ${response.code}")
+            json.decodeFromString<List<TumblrPost>>(
+                Json.parseToJsonElement(body).jsonObject.getValue("response").toString(),
+            )
+        }
+
     suspend fun dashboard(session: Session, limit: Int = 20, offset: Int = 0): List<TumblrPost> =
         withContext(Dispatchers.IO) {
             val base = "https://api.tumblr.com/v2/user/dashboard"

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -198,13 +200,19 @@ fun HomeScaffold(
             stack.add(destination)
             return
         }
-        val listState = scrollStates[destination.key] ?: return
+        val listState = stateFor(destination.key)
         val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 48
         scope.launch {
-            val saved = savedOffsets[destination.key]
-            if (atTop && saved != null) {
-                listState.scrollToItem(saved.first, saved.second)
-            } else if (!atTop) {
+            if (atTop) {
+                // Fall back to the row on disk: a refresh replaces the feed, and
+                // the in-memory mark of where the reader was going can be gone by
+                // the time they tap again.
+                val saved = savedOffsets[destination.key]
+                    ?: AppCache.positions[destination.key]
+                if (saved != null && saved.first > 0) {
+                    listState.scrollToItem(saved.first, saved.second)
+                }
+            } else {
                 savedOffsets[destination.key] =
                     listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
                 listState.animateScrollToItem(0)
@@ -381,12 +389,28 @@ fun HomeScaffold(
                     enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
                     exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
                 ) {
+                // Tapping the tab you are already on jumps to the top, and tapping
+                // again returns you. The icon says which of the two it will do.
+                val currentState = scrollStates[current.key]
+                val atTopNow by remember(current.key, currentState) {
+                    derivedStateOf {
+                        val state = currentState ?: return@derivedStateOf false
+                        state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset < 48
+                    }
+                }
+                val returnRow = savedOffsets[current.key] ?: AppCache.positions[current.key]
+                val canReturn = atTopNow && returnRow != null && returnRow.first > 0
+
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
                     windowInsets = WindowInsets.navigationBars,
                 ) {
                     BottomItem(
-                        icon = Icons.Filled.Home,
+                        icon = if (current is EmbrDestination.Dashboard && canReturn) {
+                            Icons.Filled.ArrowDownward
+                        } else {
+                            Icons.Filled.Home
+                        },
                         label = "Dashboard",
                         selected = current is EmbrDestination.Dashboard,
                         onClick = { onRootPressed(EmbrDestination.Dashboard) },

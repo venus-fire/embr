@@ -84,9 +84,16 @@ fun RememberPosition(
     key: String,
     listState: androidx.compose.foundation.lazy.LazyListState,
     itemCount: Int,
+    itemKeyAt: ((Int) -> String?)? = null,
 ) {
     val saved = androidx.compose.runtime.remember(key, listState) {
         dev.venus.embr.data.AppCache.positions[key]
+    }
+    // The row that was at the top is remembered by identity. Rows change height
+    // when pictures arrive, so an index plus a pixel offset lands half a post
+    // away; the post itself does not move.
+    val savedKey = androidx.compose.runtime.remember(key, listState) {
+        dev.venus.embr.data.AppCache.topKeys[key]
     }
     val restored = androidx.compose.runtime.remember(key, listState) {
         androidx.compose.runtime.mutableStateOf(false)
@@ -94,7 +101,13 @@ fun RememberPosition(
 
     androidx.compose.runtime.LaunchedEffect(key, itemCount) {
         if (!restored.value && itemCount > 0) {
-            if (saved != null && saved.first > 0 && saved.first < itemCount) {
+            val byKey = savedKey?.let { wanted ->
+                (0 until itemCount).firstOrNull { itemKeyAt?.invoke(it) == wanted }
+            }
+            if (byKey != null) {
+                listState.scrollToItem(byKey)
+                android.util.Log.i("Embr", "restored $key to row $byKey of $itemCount by key")
+            } else if (saved != null && saved.first > 0 && saved.first < itemCount) {
                 listState.scrollToItem(saved.first, saved.second)
                 android.util.Log.i("Embr", "restored $key to row ${saved.first} of $itemCount")
             }
@@ -109,6 +122,10 @@ fun RememberPosition(
             if (restored.value) {
                 val current = dev.venus.embr.data.AppCache.positions[key]
                 if (current != position) dev.venus.embr.data.AppCache.positions[key] = position
+                val top = itemKeyAt?.invoke(position.first)
+                if (top != null && dev.venus.embr.data.AppCache.topKeys[key] != top) {
+                    dev.venus.embr.data.AppCache.topKeys[key] = top
+                }
             }
         }
     }

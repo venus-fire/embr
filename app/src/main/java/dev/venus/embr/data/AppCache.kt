@@ -57,6 +57,9 @@ object AppCache {
      */
     val positions = mutableStateMapOf<String, Pair<Int, Int>>()
 
+    /** The post id at the top of each feed, which is the identity to restore to. */
+    val topKeys = mutableStateMapOf<String, String>()
+
     fun clear() {
         dashboard.value = emptyList()
         timelines.clear()
@@ -66,6 +69,7 @@ object AppCache {
         following.value = emptyList()
         followingTotal.value = 0
         positions.clear()
+        topKeys.clear()
     }
 }
 

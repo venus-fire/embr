@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -81,6 +82,18 @@ fun DashboardScreen(
     val scope = rememberCoroutineScope()
     val cache = remember(api) { BlogColorCache(api) }
     var openPost by remember(session.token) { mutableStateOf<TumblrPost?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val settings = remember(session.token, appContext) {
+        dev.venus.embr.data.AppSettings(appContext)
+    }
+    val blocked = settings.blockedTags
+    // Posts carrying a blocked tag never reach the list.
+    val visiblePosts = remember(posts, blocked) {
+        if (blocked.isEmpty()) posts else posts.filter { post ->
+            post.tags.none { tag -> blocked.any { it.equals(tag, ignoreCase = true) } }
+        }
+    }
     val detailHost = LocalDetailHost.current
     // A notification tap names a post; open it once the feed is ready.
     LaunchedEffect(session.token) {
@@ -93,7 +106,9 @@ fun DashboardScreen(
     val actions = rememberPostActions(api, session)
     val cardSettings = LocalSettings.current
     TrackTopLevelScroll(listState)
-    RememberPosition(positionKey, listState, posts.size)
+    RememberPosition(positionKey, listState, posts.size) { index ->
+        posts.getOrNull(index)?.idString?.ifEmpty { null }
+    }
 
     var refreshing by remember(session.token) { mutableStateOf(false) }
 
@@ -236,6 +251,13 @@ fun DashboardScreen(
                                 color = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.weight(1f),
                             )
+                            IconButton(onClick = { searching = true }) {
+                                Icon(
+                                    imageVector = Icons.Filled.Search,
+                                    contentDescription = "Search",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             IconButton(onClick = { openSettings() }) {
                                 Icon(
                                     imageVector = Icons.Filled.Settings,
@@ -257,7 +279,7 @@ fun DashboardScreen(
                     }
                 }
 
-                items(posts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
+                items(visiblePosts, key = { it.idString.ifEmpty { it.id.toString() } }) { post ->
                     PostCard(
                         post = post,
                         showBlog = true,
@@ -294,6 +316,22 @@ fun DashboardScreen(
                 }
             }
         }
+        }
+
+        if (searching) {
+            Surface(color = MaterialTheme.colorScheme.background) {
+                SearchScreen(
+                    api = api,
+                    session = session,
+                    loaded = posts,
+                    actions = actions,
+                    onOpenPost = { post ->
+                        searching = false
+                        openPost = post
+                    },
+                    onClose = { searching = false },
+                )
+            }
         }
 
         // The detail screen slides in over the feed rather than replacing it, so

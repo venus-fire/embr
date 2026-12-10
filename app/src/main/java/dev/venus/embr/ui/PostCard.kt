@@ -330,10 +330,25 @@ fun PostCard(
  * underneath, so a blog whose avatar does not load still shows something.
  */
 @Composable
-internal fun BlogAvatar(blog: String, size: androidx.compose.ui.unit.Dp = 52.dp) {
+internal fun BlogAvatar(
+    blog: String,
+    size: androidx.compose.ui.unit.Dp = 52.dp,
+    onOpen: Boolean = true,
+) {
+    val viewing = androidx.compose.runtime.remember(blog) {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+    val avatar = "https://api.tumblr.com/v2/blog/" + blog + "/avatar/512"
     Box(
         modifier = Modifier
             .size(size)
+            .then(
+                if (onOpen) {
+                    Modifier.clickable { viewing.value = true }
+                } else {
+                    Modifier
+                },
+            )
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
@@ -348,6 +363,13 @@ internal fun BlogAvatar(blog: String, size: androidx.compose.ui.unit.Dp = 52.dp)
             contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier.matchParentSize(),
+        )
+    }
+    if (viewing.value) {
+        ImageViewer(
+            images = listOf(MediaRef(url = avatar, downloadUrl = avatar)),
+            start = 0,
+            onClose = { viewing.value = false },
         )
     }
 }
