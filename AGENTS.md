@@ -1072,3 +1072,16 @@ Findings from a read-only audit, all closed:
   placeholder, and the loop sleeps in fifteen second slices, rebuilding the
   notification and restarting the schedule the moment the interval changes. It used
   to sit on the old number until the old interval expired.
+
+### 0.31.5
+
+- The installer package is resolved from a list rather than assumed:
+  `com.google.android.packageinstaller`, `com.android.packageinstaller`,
+  `com.samsung.android.packageinstaller`. A de-Googled phone has the AOSP one, so
+  the hardcoded Google name made every direct attempt throw and the code fell
+  through to a session install, which leaves no Open button.
+- Each candidate is tried by component and then with a plain package-addressed
+  intent, all in their own task, and every attempt is logged.
+- `InstallReturnReceiver` posts "Embr is updated, tap to open" about forty seconds
+  after the handoff, on both the direct and session paths, because Android does not
+  reliably leave the installer's Open button for self-updates.

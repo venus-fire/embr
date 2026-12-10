@@ -270,6 +270,30 @@ object Updates {
         }
     }
 
+    /**
+     * Android does not always leave the installer's Open button for an app that
+     * updates itself. This posts a way back in once the install has had time to
+     * finish, whether or not the installer stays up.
+     */
+    private fun scheduleReturnReminder(context: Context) {
+        val manager = context.getSystemService(android.app.AlarmManager::class.java) ?: return
+        val intent = Intent(context, InstallReturnReceiver::class.java)
+        val pending = android.app.PendingIntent.getBroadcast(
+            context,
+            4815,
+            intent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
+        runCatching {
+            manager.set(
+                android.app.AlarmManager.RTC_WAKEUP,
+                System.currentTimeMillis() + 40_000,
+                pending,
+            )
+        }
+    }
+
     internal fun signedLikeInstalled(context: Context, file: java.io.File): Boolean = runCatching {
         val pm = context.packageManager
         // GET_SIGNING_CERTIFICATES exists from API 28; before that the older flag
@@ -342,43 +366,77 @@ object Updates {
             android.util.Log.w("Embr", "no content uri for the update: ${failure.message}")
             return false
         }
-        val installerPackage = "com.google.android.packageinstaller"
-        runCatching {
-            context.grantUriPermission(
-                installerPackage,
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
+        // The installer's package name differs between builds: Google's is
+        // com.google.android.packageinstaller, AOSP and de-Googled phones use
+        // com.android.packageinstaller. Only the installed ones are tried.
+        val candidates = listOf(
+            "com.google.android.packageinstaller",
+            "com.android.packageinstaller",
+            "com.samsung.android.packageinstaller",
+        ).filter { name ->
+            runCatching { context.packageManager.getPackageInfo(name, 0); true }.getOrDefault(false)
         }
-        // The installer's own activity, reached by the action it was written for.
-        // The session path below installs without leaving its screen up, which is
-        // why the app dropped to the home screen instead of offering Open.
-        fun installerIntent(action: String): android.content.Intent =
-            android.content.Intent(action).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                clipData = android.content.ClipData.newRawUri(null, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                // Always its own task. In our own task the installer is destroyed
-                // when this app is replaced, which is why its Done and Open screen
-                // closed itself instead of staying up.
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                setPackage(installerPackage)
-                component = android.content.ComponentName(
+        android.util.Log.i("Embr", "installers present: $candidates")
+
+        var opened = false
+        for (installerPackage in candidates) {
+            runCatching {
+                context.grantUriPermission(
                     installerPackage,
-                    "com.android.packageinstaller.PackageInstallerActivity",
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
             }
-
-        for (action in listOf(Intent.ACTION_INSTALL_PACKAGE, Intent.ACTION_VIEW)) {
-            val attempt = runCatching { context.startActivity(installerIntent(action)); true }
-            if (attempt.isSuccess) {
-                android.util.Log.i("Embr", "installer opened directly with $action")
-                return true
+            for (action in listOf(Intent.ACTION_INSTALL_PACKAGE, Intent.ACTION_VIEW)) {
+                val attempt = runCatching {
+                    context.startActivity(
+                        Intent(action).apply {
+                            setDataAndType(uri, "application/vnd.android.package-archive")
+                            clipData = android.content.ClipData.newRawUri(null, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            // Its own task, so the install screen outlives this app
+                            // being replaced underneath it.
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            setPackage(installerPackage)
+                            component = android.content.ComponentName(
+                                installerPackage,
+                                "com.android.packageinstaller.PackageInstallerActivity",
+                            )
+                        },
+                    )
+                    true
+                }
+                if (attempt.isSuccess) {
+                    android.util.Log.i("Embr", "installer opened: $installerPackage $action")
+                    opened = true
+                    break
+                }
+                // The component path can be wrong even when the package is right; an
+                // unaddressed intent within that package still reaches it.
+                val loose = runCatching {
+                    context.startActivity(
+                        Intent(action).apply {
+                            setDataAndType(uri, "application/vnd.android.package-archive")
+                            clipData = android.content.ClipData.newRawUri(null, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            setPackage(installerPackage)
+                        },
+                    )
+                    true
+                }
+                if (loose.isSuccess) {
+                    android.util.Log.i("Embr", "installer opened loose: $installerPackage $action")
+                    opened = true
+                    break
+                }
+                android.util.Log.w("Embr", "installer refused $installerPackage $action")
             }
-            android.util.Log.w(
-                "Embr",
-                "installer refused $action: ${attempt.exceptionOrNull()?.message}",
-            )
+            if (opened) break
+        }
+        if (opened) {
+            scheduleReturnReminder(context)
+            return true
         }
 
         // 2. A package installer session. The confirmation arrives as a broadcast
@@ -404,20 +462,14 @@ object Updates {
                 session.commit(callback.intentSender)
             }
             android.util.Log.i("Embr", "install session committed: $sessionId")
+            scheduleReturnReminder(context)
             true
         }.getOrDefault(false)) return true
 
-        // 3. The older install action, addressed to the installer package.
-        val legacy = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            setPackage(installerPackage)
-        }
-        return runCatching { context.startActivity(legacy); true }.getOrElse { failure ->
-            android.util.Log.w("Embr", "every install path failed: ${failure.message}")
-            false
-        }
+        // 3. Nothing answered. The notification the download screen already knows
+        // about is the last way in, so say so plainly instead of failing silently.
+        android.util.Log.w("Embr", "every install path failed")
+        return false
     }
 
 }
