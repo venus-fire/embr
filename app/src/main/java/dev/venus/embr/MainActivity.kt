@@ -136,6 +136,7 @@ private fun EmbrRoot() {
                 // the snapshot and the heart was hollow after a restart.
                 dev.venus.embr.data.InteractionIndex.liked.hashCode(),
                 dev.venus.embr.data.InteractionIndex.rebloggedTo.hashCode(),
+                dev.venus.embr.data.AppCache.positions.hashCode(),
             )
         }
             .collectLatest {

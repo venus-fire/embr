@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LikesScreen(
+    positionKey: String = "likes",
     api: TumblrApi,
     session: Session,
     listState: LazyListState = rememberLazyListState(),
@@ -76,6 +77,7 @@ fun LikesScreen(
     val cache = remember(api) { BlogColorCache(api) }
     val actions = rememberPostActions(api, session)
     TrackTopLevelScroll(listState)
+    TrackPosition(positionKey, listState)
     val detailHost = LocalDetailHost.current
     LaunchedEffect(openPost) { detailHost.isOpen = openPost != null }
     LaunchedEffect(posts) { cache.load(posts.map { it.blogName }.distinct(), session) }

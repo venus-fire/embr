@@ -801,3 +801,18 @@ A build counts as good when `assembleDebug` exits 0 and
   the first composition after a tab switch and threw the reader back to the top.
   It now compares against the blog it last saw and only resets when the blog
   actually changes.
+
+### 0.27.0
+
+- Scroll position is persisted. `AppCache.positions` maps a destination key to
+  `(index, offset)`; `TrackPosition(positionKey, listState)` in `ScrollNav.kt`
+  writes it only when the row changes, and `HomeScaffold.stateFor` builds the
+  `LazyListState` with those initial values so a cold start lands on the same
+  row. Every feed takes a `positionKey`, defaulting to the old literal, and the
+  shell passes `destination.key`, so My blog and a blog opened from a card keep
+  separate places.
+- The dashboard's `loadMore` now writes the merged list to `AppCache.dashboard`.
+  It only wrote the first page before, so a restored row could point past the end
+  of what was saved.
+- `positions` is part of the persisted cache and of the save watcher, so the row
+  is on disk about 1.5 seconds after scrolling stops.

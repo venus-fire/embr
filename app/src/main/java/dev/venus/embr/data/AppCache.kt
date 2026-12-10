@@ -50,6 +50,13 @@ object AppCache {
         if (blog.isNotBlank()) revisions[blog] = (revisions[blog] ?: 0) + 1
     }
 
+    /**
+     * Where each feed was scrolled to, so a cold start puts the reader back.
+     * Keyed by destination key and persisted with the feeds themselves, which is
+     * why every loaded page has to reach the cache too.
+     */
+    val positions = mutableStateMapOf<String, Pair<Int, Int>>()
+
     fun clear() {
         dashboard.value = emptyList()
         timelines.clear()
@@ -58,6 +65,7 @@ object AppCache {
         likesTotal.value = 0
         following.value = emptyList()
         followingTotal.value = 0
+        positions.clear()
     }
 }
 

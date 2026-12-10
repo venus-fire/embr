@@ -66,6 +66,7 @@ import kotlinx.coroutines.launch
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun DashboardScreen(
+    positionKey: String = "dashboard",
     api: TumblrApi,
     session: Session,
     listState: LazyListState = rememberLazyListState(),
@@ -92,8 +93,15 @@ fun DashboardScreen(
     val actions = rememberPostActions(api, session)
     val cardSettings = LocalSettings.current
     TrackTopLevelScroll(listState)
+    TrackPosition(positionKey, listState)
 
     var refreshing by remember(session.token) { mutableStateOf(false) }
+
+    // Remember where the reader is, so a cold start returns them here.
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { position -> AppCache.positions["dashboard"] = position }
+    }
 
 
     LaunchedEffect(posts) {
@@ -141,6 +149,9 @@ fun DashboardScreen(
                 val known = posts.mapTo(HashSet()) { it.idString.ifEmpty { it.id.toString() } }
                 val fresh = page.filter { (it.idString.ifEmpty { it.id.toString() }) !in known }
                 posts = posts + fresh
+                // Every loaded page has to reach the cache: the reader's saved
+                // position points into this list after a restart.
+                AppCache.dashboard.value = posts
                 exhausted = fresh.isEmpty()
             } catch (failure: Exception) {
                 error = failure.message ?: "could not load more"

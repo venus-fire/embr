@@ -76,6 +76,7 @@ import java.util.concurrent.TimeUnit
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun ActivityScreen(
+    positionKey: String = "activity",
     api: TumblrApi,
     session: Session,
     listState: LazyListState = rememberLazyListState(),
@@ -138,6 +139,8 @@ fun ActivityScreen(
             loadingMore = false
         }
     }
+
+    TrackPosition(positionKey, listState)
 
     LaunchedEffect(listState, feed.size, nextBefore) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }

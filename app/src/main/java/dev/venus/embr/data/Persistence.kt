@@ -33,6 +33,7 @@ data class PersistedCache(
     val followingTotal: Int = 0,
     val themes: Map<String, BlogTheme?> = emptyMap(),
     val myBlogs: List<UserBlog> = emptyList(),
+    val positions: Map<String, List<Int>> = emptyMap(),
     val liked: Map<String, Boolean> = emptyMap(),
     val rebloggedTo: Map<String, String> = emptyMap(),
 )
@@ -89,6 +90,10 @@ fun applyPersisted(cache: PersistedCache) {
     AppCache.myBlogs.value = cache.myBlogs
     ThemeCache.themes.clear()
     ThemeCache.themes.putAll(cache.themes)
+    AppCache.positions.clear()
+    cache.positions.forEach { (key, value) ->
+        AppCache.positions[key] = (value.getOrNull(0) ?: 0) to (value.getOrNull(1) ?: 0)
+    }
     InteractionIndex.liked.clear()
     InteractionIndex.liked.putAll(cache.liked)
     InteractionIndex.rebloggedTo.clear()

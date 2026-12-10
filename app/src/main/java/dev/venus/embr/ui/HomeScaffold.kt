@@ -182,7 +182,15 @@ fun HomeScaffold(
         }
     }
 
-    fun stateFor(key: String): LazyListState = scrollStates.getOrPut(key) { LazyListState() }
+    fun stateFor(key: String): LazyListState = scrollStates.getOrPut(key) {
+        // A feed restored from disk comes back at the row it was left on.
+        val saved = AppCache.positions[key]
+        if (saved != null && saved.first > 0) {
+            LazyListState(saved.first, saved.second)
+        } else {
+            LazyListState()
+        }
+    }
 
     fun onRootPressed(destination: EmbrDestination) {
         if (current.key != destination.key) {
@@ -288,6 +296,7 @@ fun HomeScaffold(
                         api = api,
                         session = session,
                         listState = stateFor(destination.key),
+                        positionKey = destination.key,
                     )
 
                     EmbrDestination.MyBlog -> TimelineScreen(
@@ -296,6 +305,7 @@ fun HomeScaffold(
                         blog = myBlog,
                         signedInAs = session.userName,
                         listState = stateFor(destination.key),
+                        positionKey = destination.key,
                         titleFallback = myBlog,
                         onOpenLikes = {
                             if (stack.last() !is EmbrDestination.Likes) {
@@ -317,6 +327,7 @@ fun HomeScaffold(
                         api = api,
                         session = session,
                         listState = stateFor(destination.key),
+                        positionKey = destination.key,
                     )
 
                     EmbrDestination.Settings -> SettingsScreen(
@@ -338,6 +349,7 @@ fun HomeScaffold(
                         api = api,
                         session = session,
                         listState = stateFor(destination.key),
+                        positionKey = destination.key,
                         onBack = { stack.removeAt(stack.lastIndex) },
                     )
 
@@ -345,6 +357,7 @@ fun HomeScaffold(
                         api = api,
                         session = session,
                         listState = stateFor(destination.key),
+                        positionKey = destination.key,
                         onBack = { stack.removeAt(stack.lastIndex) },
                     )
 
@@ -354,6 +367,7 @@ fun HomeScaffold(
                         blog = destination.name,
                         signedInAs = session.userName,
                         listState = stateFor(destination.key),
+                        positionKey = destination.key,
                         titleFallback = destination.name,
                     )
                 }

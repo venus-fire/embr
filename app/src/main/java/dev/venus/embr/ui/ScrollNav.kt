@@ -69,3 +69,21 @@ fun TrackTopLevelScroll(listState: LazyListState) {
         }
     }
 }
+
+/**
+ * Records where a feed is scrolled to, under its destination key, so the next
+ * cold start can put the reader back on the same row. Writes only when the row
+ * actually changes, so ordinary scrolling does not churn the cache.
+ */
+@androidx.compose.runtime.Composable
+fun TrackPosition(key: String, listState: androidx.compose.foundation.lazy.LazyListState) {
+    androidx.compose.runtime.LaunchedEffect(key, listState) {
+        androidx.compose.runtime.snapshotFlow {
+            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            val current = dev.venus.embr.data.AppCache.positions[key]
+            val next = index to offset
+            if (current != next) dev.venus.embr.data.AppCache.positions[key] = next
+        }
+    }
+}

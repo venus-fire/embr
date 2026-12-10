@@ -49,6 +49,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FollowingScreen(
+    positionKey: String = "following",
     api: TumblrApi,
     session: Session,
     listState: LazyListState = rememberLazyListState(),
@@ -66,6 +67,8 @@ fun FollowingScreen(
     val scope = rememberCoroutineScope()
     val openBlog = LocalOpenBlog.current
 
+
+    TrackPosition(positionKey, listState)
 
     LaunchedEffect(session.token, attempt) {
         if (attempt == 0 && AppCache.following.value.isNotEmpty()) {

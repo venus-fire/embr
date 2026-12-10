@@ -77,6 +77,7 @@ fun TimelineScreen(
     blogChoices: List<String> = emptyList(),
     onChooseBlog: ((String) -> Unit)? = null,
     allowPosting: Boolean = false,
+    positionKey: String = "blog:" + blog,
     modifier: Modifier = Modifier,
 ) {
     var showNewPost by remember { mutableStateOf(false) }
@@ -98,6 +99,10 @@ fun TimelineScreen(
     var refreshing by remember(blog) { mutableStateOf(false) }
 
     LaunchedEffect(blog) { cache.load(listOf(blog), session) }
+
+    // Remember where the reader is, keyed by the destination so My blog and a
+    // blog opened from a card keep separate places.
+    TrackPosition(positionKey, listState)
 
     // Switching blogs from the title menu must not leave the reader halfway down
     // a different blog's timeline. This has to remember the blog it last saw:
