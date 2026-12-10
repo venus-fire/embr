@@ -3,7 +3,8 @@ package dev.venus.embr.ui
 import android.util.Log
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -329,44 +331,72 @@ fun ReblogButton(
                 origin = coords.localToWindow(Offset.Zero)
                 sizePx = coords.size
             }
-            .clickable { actions.beginReblog(post) }
             .pointerInput(post) {
                 val rowPx = with(density) { 44.dp.toPx() }
                 val headerPx = with(density) { 30.dp.toPx() }
                 val cardWidthPx = with(density) { 176.dp.toPx() }
                 val marginPx = with(density) { 8.dp.toPx() }
                 val screenWidthPx = with(density) { config.screenWidthDp.dp.toPx() }
+                val longPressMs = viewConfiguration.longPressTimeoutMillis
+                val touchSlop = viewConfiguration.touchSlop
 
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { local ->
-                        val blogs = actions.pickerBlogs()
-                        if (blogs.isEmpty()) return@detectDragGesturesAfterLongPress
-                        // The finger lands on the first row: the header sits just
-                        // above it, so a release without any movement already
-                        // picks the first blog.
-                        val anchorY = origin.y
-                        val top = (anchorY - headerPx).coerceAtLeast(marginPx)
-                        val left = (origin.x + sizePx.width / 2f - cardWidthPx / 2f)
-                            .coerceIn(marginPx, screenWidthPx - cardWidthPx - marginPx)
-                        actions.beginReblogPicker(
-                            post = post,
-                            leftPx = left,
-                            topPx = top,
-                            widthPx = cardWidthPx,
-                            rowHeightPx = rowPx,
-                            headerPx = headerPx,
-                        )
-                        lastPointerY = origin.y + local.y
-                        actions.dragPickerTo(lastPointerY)
-                    },
-                    onDrag = { change, _ ->
+                fun openAt(local: Offset) {
+                    val blogs = actions.pickerBlogs()
+                    if (blogs.isEmpty()) return
+                    // Row zero sits under the finger, with the header just above
+                    // it, so a release without moving already picks the first blog.
+                    val top = (origin.y - headerPx).coerceAtLeast(marginPx)
+                    val left = (origin.x + sizePx.width / 2f - cardWidthPx / 2f)
+                        .coerceIn(marginPx, screenWidthPx - cardWidthPx - marginPx)
+                    actions.beginReblogPicker(
+                        post = post,
+                        leftPx = left,
+                        topPx = top,
+                        widthPx = cardWidthPx,
+                        rowHeightPx = rowPx,
+                        headerPx = headerPx,
+                    )
+                    lastPointerY = origin.y + local.y
+                    actions.dragPickerTo(lastPointerY)
+                }
+
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var dragged = false
+                    val liftedEarly = withTimeoutOrNull(longPressMs) {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: break
+                            if (change.changedToUp()) return@withTimeoutOrNull true
+                            if ((change.position - down.position).getDistance() > touchSlop) {
+                                dragged = true
+                                return@withTimeoutOrNull false
+                            }
+                        }
+                        false
+                    }
+
+                    if (liftedEarly == true && !dragged) {
+                        // A short tap: the comment dialog.
+                        actions.beginReblog(post)
+                        return@awaitEachGesture
+                    }
+                    if (dragged) return@awaitEachGesture
+
+                    // The finger stayed put for the long-press window.
+                    openAt(down.position)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull() ?: break
                         lastPointerY = origin.y + change.position.y
                         actions.dragPickerTo(lastPointerY)
                         change.consume()
-                    },
-                    onDragEnd = { actions.commitPicker(lastPointerY) },
-                    onDragCancel = { actions.cancelPicker() },
-                )
+                        if (change.changedToUp()) {
+                            actions.commitPicker(lastPointerY)
+                            break
+                        }
+                    }
+                }
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -395,6 +425,27 @@ private fun ReblogPickerOverlay(actions: PostActions) {
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Box(Modifier.fillMaxSize()) {
+            // The up can be delivered to this window instead of the button's,
+            // depending on how the system routed the touch stream, so the
+            // overlay also finishes the gesture from its own event.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(picker) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull() ?: continue
+                                if (change.changedToUp()) {
+                                    actions.dragPickerTo(change.position.y)
+                                    actions.commitPicker(change.position.y)
+                                    break
+                                }
+                            }
+                        }
+                    },
+            )
+
             // The scrim only closes the picker; the gesture that opened it is
             // still owned by the button.
             Box(

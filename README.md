@@ -4,8 +4,9 @@ A Tumblr client for Android that shows you posts and nothing else: no ads, no
 trackers, no analytics, no suggested content.
 
 Embr is a native Kotlin app built with Jetpack Compose. It talks to the public
-Tumblr v2 API over OAuth 1.0a, keeps everything on the phone, and declares
-`INTERNET` as its only permission.
+Tumblr v2 API over OAuth 1.0a and keeps everything on the phone. It asks for two
+permissions: `INTERNET`, and `REQUEST_INSTALL_PACKAGES` so it can hand a
+downloaded update to the system installer.
 
 ## What it does
 
@@ -34,6 +35,9 @@ Tumblr v2 API over OAuth 1.0a, keeps everything on the phone, and declares
   filled heart, and posts you reblogged say which blog they went to.
 - **Offline and instant**: feeds and blog colors are cached to disk, so opening
   the app paints the last thing you were reading before any request is made.
+- **Updates itself**: on launch it checks GitHub for a newer release and offers
+  it as a card at the top of the dashboard. Install, skip that version, or stop
+  the checks. Nothing is installed without the system's own confirmation.
 - **Appearance**: per-blog accents on or off, Material You, or a six-role color
   palette you can edit with a picker or a hex code.
 

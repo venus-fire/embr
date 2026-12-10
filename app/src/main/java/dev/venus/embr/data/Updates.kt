@@ -59,6 +59,16 @@ object UpdateState {
         message = null
     }
 
+    fun markInstallPromptShown() {
+        installing = false
+        message = "Finish the install in the next screen."
+    }
+
+    fun reportInstallResult(success: Boolean, detail: String?) {
+        message = if (success) null else "Install failed: ${detail ?: "unknown reason"}"
+        installing = false
+    }
+
     suspend fun check(settings: AppSettings, currentVersion: String) {
         if (!settings.updatesEnabled) {
             release = null
@@ -93,7 +103,10 @@ object UpdateState {
         installing = true
         message = null
         runCatching { Updates.download(context, found.apkUrl) }
-            .onSuccess { file -> Updates.install(context, file) }
+            .onSuccess { file ->
+                Updates.install(context, file)
+                message = "Preparing the install"
+            }
             .onFailure { message = it.message ?: "the download failed" }
         installing = false
     }
@@ -154,8 +167,12 @@ object Updates {
     }
 
     /**
-     * Hands the APK to the system installer. Android asks the user to confirm,
-     * which is the only way a sideloaded app can install an update.
+     * Hands the APK to the system installer.
+     *
+     * A plain ACTION_VIEW lands on an "Open with" chooser on a phone with more
+     * than one APK handler, so the intent is addressed to the installer package
+     * directly. The system still shows its own confirm screen, which is the only
+     * way a sideloaded app can install anything.
      */
     fun install(context: Context, file: File) {
         val uri: Uri = FileProvider.getUriForFile(
@@ -165,11 +182,20 @@ object Updates {
         )
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
+            clipData = android.content.ClipData.newRawUri(null, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        val handlers = context.packageManager.queryIntentActivities(intent, 0)
+        val installer = handlers.firstOrNull {
+            it.activityInfo.packageName.contains("packageinstaller", ignoreCase = true)
+        } ?: handlers.firstOrNull()
+        if (installer != null) {
+            intent.setPackage(installer.activityInfo.packageName)
+        }
         context.startActivity(intent)
     }
+
 }
 
 /** A short-lived message shown above the navigation bar. */
