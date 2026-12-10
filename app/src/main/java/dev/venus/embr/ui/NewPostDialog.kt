@@ -56,12 +56,14 @@ fun NewPostDialog(
     var description by remember { mutableStateOf("") }
     var tags by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var media by remember { mutableStateOf<List<android.net.Uri>>(emptyList()) }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     val canPost = when (kind) {
-        PostKind.Text -> title.isNotBlank() || body.isNotBlank()
-        PostKind.Quote -> body.isNotBlank()
-        PostKind.Link -> url.isNotBlank()
+        PostKind.Text -> title.isNotBlank() || body.isNotBlank() || media.isNotEmpty()
+        PostKind.Quote -> body.isNotBlank() || media.isNotEmpty()
+        PostKind.Link -> url.isNotBlank() || media.isNotEmpty()
     }
 
     AlertDialog(
@@ -144,6 +146,8 @@ fun NewPostDialog(
                     }
                 }
 
+                Spacer(Modifier.height(10.dp))
+                MediaStrip(uris = media, onChange = { media = it })
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = tags,
@@ -165,33 +169,45 @@ fun NewPostDialog(
                 enabled = canPost && !busy,
                 onClick = {
                     busy = true
-                    val fields = buildMap {
-                        if (tags.isNotBlank()) put("tags", tags.trim())
+                    val fields = buildList {
+                        if (tags.isNotBlank()) add("tags" to tags.trim())
+                        if (media.isNotEmpty()) {
+                            // Pictures make it a photo post and the text becomes
+                            // the caption.
+                            val caption = listOf(title, body).filter { it.isNotBlank() }
+                                .joinToString("\n\n")
+                            if (caption.isNotBlank()) add("caption" to caption)
+                            return@buildList
+                        }
                         when (kind) {
                             PostKind.Text -> {
-                                if (title.isNotBlank()) put("title", title.trim())
-                                put("body", body)
+                                if (title.isNotBlank()) add("title" to title.trim())
+                                add("body" to body)
                             }
 
                             PostKind.Quote -> {
-                                put("quote", body)
-                                if (source.isNotBlank()) put("source", source.trim())
+                                add("quote" to body)
+                                if (source.isNotBlank()) add("source" to source.trim())
                             }
 
                             PostKind.Link -> {
-                                put("url", url.trim())
-                                if (title.isNotBlank()) put("title", title.trim())
-                                if (description.isNotBlank()) put("description", description)
+                                add("url" to url.trim())
+                                if (title.isNotBlank()) add("title" to title.trim())
+                                if (description.isNotBlank()) add("description" to description)
                             }
                         }
                     }
                     scope.launch {
                         runCatching {
+                            val pictures = media.map { uri ->
+                                readImageForUpload(context, uri)
+                            }
                             api.createPost(
                                 session = session,
                                 blog = session.blogName,
-                                type = kind.type,
+                                type = if (pictures.isNotEmpty()) "photo" else kind.type,
                                 fields = fields,
+                                images = pictures,
                             )
                         }.onSuccess {
                             busy = false

@@ -6,6 +6,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -284,27 +287,56 @@ class TumblrApi(
         session: Session,
         blog: String,
         type: String,
-        fields: Map<String, String>,
+        fields: List<Pair<String, String>>,
+        images: List<ByteArray> = emptyList(),
     ) = withContext(Dispatchers.IO) {
         val base = "https://api.tumblr.com/v2/blog/$blog/post"
-        val params = linkedMapOf("type" to type).apply { putAll(fields) }
-        val form = okhttp3.FormBody.Builder()
-            .apply { params.forEach { (key, value) -> add(key, value) } }
-            .build()
+        val params = listOf("type" to type) + fields
         val signer = OAuth1(apiKey, consumerSecret, session.token, session.tokenSecret)
+        val authorization = signer.authorizationHeader(
+            "POST",
+            base,
+            bodyParams = LinkedHashMap<String, String>().apply {
+                params.forEach { (key, value) -> put(key, value) }
+            },
+        )
+
+        val body: okhttp3.RequestBody = if (images.isEmpty()) {
+            okhttp3.FormBody.Builder()
+                .apply { params.forEach { (key, value) -> add(key, value) } }
+                .build()
+        } else {
+            // Pictures go as repeated "data" file parts, which is the only shape
+            // the API accepts more than one of; a repeated text field collapses.
+            MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .apply {
+                    params.forEach { (key, value) -> addFormDataPart(key, value) }
+                    images.forEachIndexed { index, bytes ->
+                        // Numbered part names for more than one picture; a single
+                        // plain "data" part for one, which is what the API wants.
+                        val name = if (images.size == 1) "data" else "data[$index]"
+                        addFormDataPart(
+                            name,
+                            "image$index.jpg",
+                            bytes.toRequestBody("image/jpeg".toMediaType()),
+                        )
+                    }
+                }
+                .build()
+        }
+
         val request = Request.Builder()
             .url(base.toHttpUrl())
-            .post(form)
-            .header(
-                "Authorization",
-                signer.authorizationHeader("POST", base, bodyParams = params),
-            )
+            .post(body)
+            .header("Authorization", authorization)
             .header("User-Agent", USER_AGENT)
             .build()
         client.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
+            val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw IOException("post answered ${response.code}: ${body.take(300)}")
+                android.util.Log.w("Embr", "create post ${response.code}: $text")
+                throw IOException("post answered ${response.code}: ${text.take(300)}")
             }
         }
     }

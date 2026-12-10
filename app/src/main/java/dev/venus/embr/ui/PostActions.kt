@@ -385,7 +385,10 @@ fun ReblogButton(
                     // The header sits above the touch point and row zero starts
                     // exactly there, so the first blog is under the finger.
                     val touchY = origin.y + local.y
-                    val top = (touchY - headerPx).coerceAtLeast(marginPx)
+                    // Row zero is centred on the finger and the header sits above
+                    // it, with the card's own 4 dp inner padding taken off.
+                    val top = (touchY - headerPx - rowPx / 2f - 4f)
+                        .coerceAtLeast(marginPx)
                     val left = (origin.x + sizePx.width / 2f - cardWidthPx / 2f)
                         .coerceIn(marginPx, screenWidthPx - cardWidthPx - marginPx)
                     actions.beginReblogPicker(

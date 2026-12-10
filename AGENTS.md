@@ -439,3 +439,20 @@ A build counts as good when `assembleDebug` exits 0 and
 - Deleting a post removes it from the feed and the cache immediately through
   `PostDetailScreen`'s `onDeleted`, instead of waiting for the next refresh.
 - Creating a post clears that blog's cached timeline so the new post is fetched.
+
+### 0.11.0
+
+- Pictures in the composer come from the system photo picker
+  (`PickMultipleVisualMedia`), so no storage permission is involved. Up to ten.
+  Selected pictures can be dragged sideways to reorder and each can be removed;
+  the number badge is the order Tumblr will show.
+- Uploads are multipart form posts: one `data` file part for a single picture and
+  numbered `data[0]`, `data[1]` parts for several. A repeated *text* `data`
+  field collapses to the last value, and `data64` only accepts one image, so the
+  multipart route is the only one that carries a set.
+- Pictures are decoded, capped at 2048 px on the long side, and re-encoded as JPEG
+  85 before upload.
+- Reblogs cannot carry media: `post/reblog` takes only `comment` and `tags`. The
+  official app has the same limit.
+- Picker geometry: row zero is centred on the touch point, the header sits above
+  it, and the card's 4 dp inner padding is subtracted.
