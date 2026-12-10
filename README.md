@@ -4,25 +4,34 @@ A Tumblr client for Android that shows you posts and nothing else: no ads, no
 trackers, no analytics, no suggested content.
 
 Embr is a native Kotlin app built with Jetpack Compose. It talks to the public
-Tumblr v2 API over OAuth 1.0a and keeps everything on the phone. It asks for two
-permissions: `INTERNET`, and `REQUEST_INSTALL_PACKAGES` so it can hand a
-downloaded update to the system installer.
+Tumblr v2 API over OAuth 1.0a and keeps everything on the phone. Everything it
+asks Android for is listed under [Permissions](#permissions), and the list is
+short on purpose.
 
 ## What it does
 
 - **Dashboard** with infinite scroll, per-blog colors and pull to refresh. The
-  navigation bar hides while you scroll down and returns when you scroll up.
-- **Any blog**, opened from a post, a reblog author, an activity row or the
-  following list.
-- **My blog**, with a menu of the blogs on your account.
+  navigation bar hides while you scroll down and returns when you scroll up, and
+  comes back whenever you change tab or leave a post.
+- **Any blog**, opened from a post, a reblog author, an activity row, the
+  following list, or the messenger. Each one carries a Follow button that knows
+  whether you already follow it.
+- **My blog**, with a menu of the blogs on your account and a plus to write a new
+  post.
 - **Likes** and **Following**, so your own history is one tap from your blog.
 - **Activity**, which is the real notification feed: likes, replies, reblogs,
   follows, mentions, asks, poll results and milestones.
-- **Like and reblog** from any card. Double tapping a post or its image likes it.
-  Holding the reblog button offers a list of your blogs: slide onto one and let
-  go to send it there. A comment in the reblog box becomes your caption.
+- **Like and reblog** from any card. Double tapping a post likes it, with the
+  double-tap window adjustable in Settings. Holding the reblog button offers a
+  list of your blogs: the first sits under your finger, slide onto another and
+  let go to send it there. A comment in the reblog box becomes your caption.
+- **Write posts**: text, quote or link, with tags. Pictures come from Android's
+  own photo picker, up to ten per post, and you can hold one and drag sideways to
+  choose the order. The composer and the reblog box take the whole screen, so a
+  stray tap cannot throw away what you have written.
+- **Edit and delete** your own posts from the post detail.
 - **Post detail** with the whole reblog chain, every author named and tappable,
-  and the notes list.
+  the date of the post, and its notes, which are cached and load as you scroll.
 - **Media in the feed**: photos, mp4 video that plays in place, and audio that
   keeps playing from a thin card above the navigation bar once you scroll away.
   Hold any of it to save, or use Save all in the viewer to pull every image, the
@@ -33,24 +42,65 @@ downloaded update to the system installer.
   close.
 - **Your history is remembered**: posts you liked, here or anywhere else, show a
   filled heart, and posts you reblogged say which blog they went to.
-- **Offline and instant**: feeds and blog colors are cached to disk, so opening
-  the app paints the last thing you were reading before any request is made.
-- **Updates itself**: on launch it checks GitHub for a newer release and offers
-  it as a card at the top of the dashboard. Install, skip that version, or stop
-  the checks. Nothing is installed without the system's own confirmation.
-- **Appearance**: per-blog accents on or off, Material You, or a six-role color
-  palette you can edit with a picker or a hex code.
+- **Offline and instant**: feeds, notes and blog colors are cached to disk, so
+  opening the app paints the last thing you were reading before any request is
+  made.
+- **Notifications** for your activity feed and for unread messages, with a tap
+  that opens the thing it was about. See [Background checks](#background-checks).
+- **Updates itself**: on launch, and whenever you pull the dashboard, it checks
+  GitHub for a newer release and offers it as a card with a progress bar while it
+  downloads. Install, skip that version, or stop the checks. Nothing is installed
+  without the system's own confirmation, and Settings > Check now offers the same
+  install.
+- **Appearance**: per-blog accents on or off, Material You, a six-role color
+  palette you can edit with a picker or a hex code, and a text size setting that
+  scales the whole app.
+- **Messages** in a WebView running Tumblr's own messenger, kept alive for the
+  whole session so switching tabs does not reload it.
+
+## Background checks
+
+Activity and messages are checked on a timer. Below fifteen minutes that needs a
+foreground service, and Android requires a service to show an ongoing
+notification, so the two modes are:
+
+- **Background checks** on its own: a job every 15, 30, 60 or 120 minutes. Android
+  decides the exact moment and may delay it to save power.
+- **Continuous checks** as well: a permanent notification stays in the shade and
+  the interval can be as short as one minute.
+
+Messages are read by asking the messenger page in the WebView the app already
+keeps open, because Tumblr has no messaging endpoint the app can call. That means
+message notifications only work after you sign in on the Messages tab once, and
+only while that page keeps its session. Activity notifications work regardless.
+
+Granting the battery exemption from Settings is worth doing: without it Android
+is free to skip or delay the checks.
 
 ## What it deliberately does not do
 
 - No ads, promoted posts or "recommended for you" rows.
 - No crash reporting. If it breaks, it breaks quietly on your phone.
-- No push notifications.
+- No feed reordering. The dashboard endpoint takes no sort parameter, so the
+  order is Tumblr's ranking. Sorting the twenty posts of one page in the app
+  would only make each page look chronological while the pages stayed ranked,
+  which reads as broken, so there is no switch for it.
 - **No messaging API exists.** The Messages tab loads Tumblr's own web messenger
-  in a WebView, and it does need a sign-in of its own: Tumblr's web session is
+  in a WebView, and it needs a sign-in of its own: Tumblr's web session is
   separate from the OAuth token the rest of the app uses, and the page shows its
-  login form the first time. Once signed in there, the page stays alive for the
-  whole app session, so the conversation you were reading survives a tab switch.
+  login form the first time.
+
+## Permissions
+
+| Permission | Why |
+|---|---|
+| `INTERNET` | Talking to Tumblr, GitHub and the messenger |
+| `REQUEST_INSTALL_PACKAGES` | Handing a downloaded update to the system installer |
+| `POST_NOTIFICATIONS` | Activity and message notifications |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | Continuous checks |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Asking you to exempt the background check from power saving |
+
+No storage, location, contacts, camera or microphone.
 
 ## Install
 
@@ -59,7 +109,8 @@ about installing from outside the Play Store; that is expected, the app is not
 published there.
 
 The app is signed with its own key, so a future release installs straight over
-this one. You authorize your Tumblr account once, inside the app.
+this one. You authorize your Tumblr account once, inside the app, and every
+release after 0.8.0 can update itself.
 
 ## Build
 
@@ -81,14 +132,15 @@ gitignored. Nothing else needs configuring.
 
 ## Privacy
 
-Nothing leaves the phone except requests to `api.tumblr.com`. There is no
+Nothing leaves the phone except requests to `api.tumblr.com`, `github.com` for
+the update check, and `tumblr.com` for the messenger page you opened. There is no
 analytics SDK, no crash reporter, and no third-party network code beyond OkHttp
 and Coil.
 
 What it keeps on the phone: the OAuth token in app-private preferences, your
-appearance settings, a cache file of the feeds, blog colors and which posts you
-liked or reblogged, and whatever you choose to save under `Downloads/Embr`.
-Uninstalling removes all of it except the downloads.
+appearance settings, a cache file of the feeds, notes, blog colors and which
+posts you liked or reblogged, the downloaded update, and whatever you choose to
+save under `Downloads/Embr`. Uninstalling removes all of it except the downloads.
 
 ## License
 
