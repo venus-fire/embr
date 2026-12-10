@@ -719,3 +719,9 @@ A build counts as good when `assembleDebug` exits 0 and
   minutes. So message reads are one script call per check, not a page load.
 - The session WebView is still created in `MainActivity.onCreate` when a session
   exists, so the page is warm before the first check.
+
+### 0.25.2
+
+- Pulling the dashboard to refresh also runs `UpdateState.check`, so a new release
+  appears without waiting for the next launch. The check already does nothing
+  when the updates switch is off.

@@ -161,6 +161,13 @@ fun DashboardScreen(
             onRefresh = {
                 refreshing = true
                 attempt++
+                // A pull is also the moment to look for a new release, so an
+                // update shows up without waiting for the next launch.
+                if (cardSettings != null) {
+                    scope.launch {
+                        UpdateState.check(cardSettings, dev.venus.embr.BuildConfig.VERSION_NAME)
+                    }
+                }
             },
             modifier = Modifier.fillMaxSize().revealNavBarOnPull(),
         ) {
