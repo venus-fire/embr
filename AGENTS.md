@@ -1093,3 +1093,14 @@ Findings from a read-only audit, all closed:
   `QUICKBOOT_POWERON`, reschedules `ActivityWorker` and, when continuous checks are
   on, asks for `CheckService`; a refusal from Android 14's boot restrictions is
   logged and the timer still runs. Adds the `RECEIVE_BOOT_COMPLETED` permission.
+
+### 0.31.7
+
+- The filtered-tags field is a compact filled row instead of an outlined text field
+  with a floating label, which was taller than everything around it and read as a
+  stray form on the page.
+- The size chips share the row width with `weight(1f)` and draw one line each.
+  Wrapped labels squeezed "Larger" into a single letter per line.
+- The settings scroll keeps its proportional place when the font scale changes:
+  every row re-measures, so the pixel offset pointed at different content and the
+  page appeared to jump.

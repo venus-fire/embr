@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -88,11 +89,22 @@ fun SettingsScreen(
             )
         }
 
+        // Changing the font scale re-measures every row, and the pixel offset then
+        // points at different content, which read as the page jumping. Keep the
+        // same proportional place in the page across the change.
+        val settings = LocalSettings.current
+        val scroll = rememberScrollState()
+        var pendingAnchor by remember { mutableStateOf<Float?>(null) }
+        LaunchedEffect(settings?.fontScale) {
+            val ratio = pendingAnchor ?: return@LaunchedEffect
+            scroll.scrollTo((ratio * scroll.maxValue).toInt())
+            pendingAnchor = null
+        }
+
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            val settings = LocalSettings.current
             SectionTitle("Account")
             SettingRow(label = "Signed in as", value = session.userName.ifBlank { "unknown" })
             SettingRow(label = "Blog", value = session.blogName.ifBlank { "unknown" })
@@ -389,13 +401,35 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
-                        value = newTag,
-                        onValueChange = { newTag = it },
-                        singleLine = true,
-                        label = { Text("Tag") },
-                        modifier = Modifier.weight(1f),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (newTag.isEmpty()) {
+                            Text(
+                                text = "Add a tag to hide",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = newTag,
+                            onValueChange = { newTag = it },
+                            singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(
+                                color = MaterialTheme.colorScheme.onBackground,
+                                fontSize = MaterialTheme.typography.bodyMedium.fontSize,
+                            ),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(
+                                MaterialTheme.colorScheme.primary,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Spacer(Modifier.width(8.dp))
                     TextButton(
                         onClick = {
@@ -434,7 +468,10 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     listOf(
                         "Small" to 0.85f,
                         "Default" to 1f,
@@ -443,8 +480,25 @@ fun SettingsScreen(
                     ).forEach { (label, scale) ->
                         FilterChip(
                             selected = kotlin.math.abs(settings.fontScale - scale) < 0.01f,
-                            onClick = { settings.fontScale = scale },
-                            label = { Text(label) },
+                            onClick = {
+                                pendingAnchor = if (scroll.maxValue > 0) {
+                                    scroll.value.toFloat() / scroll.maxValue
+                                } else {
+                                    0f
+                                }
+                                settings.fontScale = scale
+                            },
+                            label = {
+                                // One line each, sharing the width. Wrapped text
+                                // squeezed "Larger" into a one letter column.
+                                Text(
+                                    text = label,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
