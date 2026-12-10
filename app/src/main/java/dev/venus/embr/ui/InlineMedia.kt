@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -196,6 +197,7 @@ fun InlineImage(
     images: List<MediaRef>,
     index: Int,
     post: TumblrPost? = null,
+    onDoubleTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var showViewer by remember(image.url) { mutableStateOf(false) }
@@ -225,6 +227,9 @@ fun InlineImage(
             .clip(RoundedCornerShape(10.dp))
             .combinedClickable(
                 onClick = { showViewer = true },
+                // A double tap likes the post, the gesture the official app
+                // uses; one tap still opens the image.
+                onDoubleClick = onDoubleTap ?: { showViewer = true },
                 onLongClick = { save(image.downloadUrl, false, false) },
             ),
     ) {
@@ -300,21 +305,27 @@ fun InlineVideo(
     onOpenPost: (() -> Unit)? = null,
 ) {
     var playing by remember(video.url) { mutableStateOf(false) }
+    var measuredRatio by remember(video.url) { mutableStateOf(0f) }
     val save = rememberSaver()
     val config = LocalConfiguration.current
     val availableWidth = (config.screenWidthDp.dp - 56.dp).coerceAtLeast(140.dp)
     val maxHeight = config.screenHeightDp.dp * 0.62f
-    val ratio = if (video.width > 0 && video.height > 0) {
-        video.width.toFloat() / video.height.toFloat()
-    } else {
-        16f / 9f
+
+    val ratio = when {
+        video.width > 0 && video.height > 0 -> video.width.toFloat() / video.height.toFloat()
+        measuredRatio > 0f -> measuredRatio
+        else -> 0f
     }
-    val height = (availableWidth / ratio).coerceAtMost(maxHeight)
+    val fixedHeight: Dp? = if (ratio > 0f) {
+        (availableWidth / ratio).coerceAtMost(maxHeight)
+    } else {
+        null
+    }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            .then(if (fixedHeight != null) Modifier.height(fixedHeight) else Modifier)
             .clip(RoundedCornerShape(10.dp))
             .combinedClickable(
                 onClick = {
@@ -342,8 +353,18 @@ fun InlineVideo(
             AsyncImage(
                 model = video.thumbnailUrl.ifBlank { video.url },
                 contentDescription = "Video",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
+                modifier = if (fixedHeight != null) {
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier.fillMaxWidth()
+                },
+                contentScale = ContentScale.FillWidth,
+                onSuccess = { state ->
+                    val size = state.painter.intrinsicSize
+                    if (size.width > 0f && size.height > 0f && measuredRatio <= 0f) {
+                        measuredRatio = size.width / size.height
+                    }
+                },
             )
             Box(
                 modifier = Modifier
@@ -382,6 +403,9 @@ fun ImageViewer(
     )
     var dragY by remember { mutableStateOf(0f) }
     var savingAll by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
+    val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var scale by remember { mutableStateOf(1f) }
@@ -400,8 +424,12 @@ fun ImageViewer(
                 .pointerInput(pagerState.currentPage, scale) {
                     if (scale > 1f) {
                         detectDragGestures { change, pan ->
-                            offsetX += pan.x
-                            offsetY += pan.y
+                            // Pan stops at the screen edges rather than letting
+                            // the picture be dragged into empty space.
+                            val limitX = screenWidthPx * (scale - 1f) / 2f
+                            val limitY = screenHeightPx * (scale - 1f) / 2f
+                            offsetX = (offsetX + pan.x).coerceIn(-limitX, limitX)
+                            offsetY = (offsetY + pan.y).coerceIn(-limitY, limitY)
                             change.consume()
                         }
                     } else {
@@ -420,6 +448,8 @@ fun ImageViewer(
         ) {
             HorizontalPager(
                 state = pagerState,
+                // While zoomed the drag belongs to panning, not to paging.
+                userScrollEnabled = scale <= 1f,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { translationY = dragY },

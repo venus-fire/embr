@@ -370,3 +370,23 @@ A build counts as good when `assembleDebug` exits 0 and
   bands and tall images from being silently cropped.
 - The viewer's Save all button downloads every image at original size plus the
   mp4 and the audio for that post, and reports how many of them landed.
+
+### Liked and reblogged state, viewer panning (2026-12-09, 0.6.0)
+
+- Tumblr sends neither a liked flag nor a "did I reblog this" flag.
+  `data/InteractionIndex.kt` derives both and persists them with the rest of the
+  cache: every page of `/v2/user/likes` marks its posts liked, and her own blog's
+  timeline is a list of reblogs whose trail root names the original post. The
+  first five pages of likes are seeded on launch so recent likes show a filled
+  heart without opening the Likes tab.
+- `TrailEntry.post` carries the root post id. `recordReblogs` uses it, and a
+  reblog sent from this app records its destination immediately.
+- A card reads "reblogged to <blog>" when the index knows one.
+- Notes count sits at the end of the action row, on the same line as the heart
+  and the reblog button.
+- Refresh no longer blanks a feed: `loading` is only set when there is nothing
+  cached, and the timeline keeps its Ready state during a refetch.
+- The viewer disables pager swipes while zoomed and clamps panning to the screen
+  edges, so a drag at 2.5x moves the picture instead of changing pages.
+- Inline video thumbnails size from the same measured proportions as images;
+  neither is cropped into a fixed band any more.

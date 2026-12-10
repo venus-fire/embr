@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import dev.venus.embr.data.AppCache
+import dev.venus.embr.data.InteractionIndex
 import dev.venus.embr.data.BlogInfo
 import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
@@ -106,9 +107,12 @@ fun TimelineScreen(
             state = FeedState.Ready(null, cached, cached.size)
             return@LaunchedEffect
         }
-        state = FeedState.Loading
+        // Keep the current feed on screen during a refresh, so the whole view
+        // does not flash back to a spinner.
+        if (state !is FeedState.Ready) state = FeedState.Loading
         state = try {
             val page = api.blogPosts(blog, session = session)
+            if (blog == session.blogName) InteractionIndex.recordReblogs(page.posts)
             AppCache.putTimeline(blog, page.posts)
             FeedState.Ready(page.blog, page.posts, page.totalPosts)
         } catch (error: Exception) {

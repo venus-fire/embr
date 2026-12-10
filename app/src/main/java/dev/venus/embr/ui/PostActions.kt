@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.venus.embr.data.AppCache
+import dev.venus.embr.data.InteractionIndex
 import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
 import dev.venus.embr.data.TumblrPost
@@ -65,10 +66,6 @@ import kotlinx.coroutines.launch
  * responses do not say whether you already liked a post, so the truth here is
  * local: it starts false and follows what this session did.
  */
-private object LikedPosts {
-    val liked = mutableStateMapOf<String, Boolean>()
-}
-
 data class ReblogPicker(
     val post: TumblrPost,
     val blogs: List<String>,
@@ -99,20 +96,20 @@ class PostActions internal constructor(
     var picker by mutableStateOf<ReblogPicker?>(null)
         private set
 
-    fun isLiked(post: TumblrPost): Boolean = LikedPosts.liked[keyOf(post)] == true
+    fun isLiked(post: TumblrPost): Boolean = InteractionIndex.isLiked(keyOf(post))
 
     fun toggleLike(post: TumblrPost) {
         val key = keyOf(post)
-        val next = LikedPosts.liked[key] != true
+        val next = !InteractionIndex.isLiked(key)
         if (next && (post.id == 0L && post.idString.isBlank())) return
-        LikedPosts.liked[key] = next
+        InteractionIndex.markLiked(key, next)
         note = null
         scope.launch {
             runCatching {
                 api.like(session, key, post.reblogKey, next)
             }.onFailure { failure ->
                 // Put the heart back rather than leaving a lie on screen.
-                LikedPosts.liked[key] = !next
+                InteractionIndex.markLiked(key, !next)
                 note = failure.message ?: "could not reach Tumblr"
                 Log.e("Embr", "like failed: ${failure::class.java.simpleName}: ${failure.message}")
             }
@@ -169,6 +166,7 @@ class PostActions internal constructor(
                 reblogTarget = null
                 note = null
                 reblogDone = blog.ifBlank { session.blogName }
+                InteractionIndex.markReblogged(keyOf(post), blog.ifBlank { session.blogName })
             }.onFailure { failure ->
                 busy = false
                 note = failure.message ?: "could not reach Tumblr"

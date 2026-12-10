@@ -37,6 +37,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.venus.embr.data.AppCache
+import dev.venus.embr.data.InteractionIndex
+import dev.venus.embr.data.postKeyOf
 import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
 import kotlinx.coroutines.launch
@@ -114,6 +116,25 @@ fun HomeScaffold(
 
     // One read of /user/info per launch, so My blog can offer every blog on the
     // account and Likes knows which blog a like belongs to.
+    // Seed what this account already liked and reblogged, so the hearts and the
+    // attribution are right without opening the Likes tab first.
+    LaunchedEffect(session.token) {
+        runCatching {
+            if (AppCache.likes.value.isNotEmpty()) {
+                AppCache.likes.value.forEach { InteractionIndex.markLiked(postKeyOf(it), true) }
+            } else {
+                for (page in 0 until 5) {
+                    val result = api.likes(session, offset = page * 20)
+                    if (result.posts.isEmpty()) break
+                    result.posts.forEach { InteractionIndex.markLiked(postKeyOf(it), true) }
+                    if (result.posts.size < 20) break
+                    kotlinx.coroutines.delay(250)
+                }
+            }
+            InteractionIndex.recordReblogs(AppCache.timeline(ownBlog))
+        }
+    }
+
     LaunchedEffect(session.token) {
         if (AppCache.myBlogs.value.isEmpty()) {
             runCatching { api.userInfo(session) }

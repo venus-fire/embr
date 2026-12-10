@@ -91,7 +91,9 @@ fun DashboardScreen(
             loading = false
             return@LaunchedEffect
         }
-        loading = true
+        // A refresh keeps the current cards on screen; only a first load, with
+        // nothing cached, shows the spinner.
+        loading = posts.isEmpty()
         error = null
         exhausted = false
         try {

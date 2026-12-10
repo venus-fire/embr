@@ -494,6 +494,13 @@ data class TrailEntry(
     val blog: TrailBlog? = null,
     val content: String = "",
     @SerialName("is_root_item") val isRootItem: Boolean = false,
+    /** The post this generation came from, which identifies the root post. */
+    val post: TrailPost? = null,
+)
+
+@Serializable
+data class TrailPost(
+    val id: String = "",
 )
 
 @Serializable

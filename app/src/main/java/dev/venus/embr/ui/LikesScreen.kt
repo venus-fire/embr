@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.venus.embr.data.AppCache
+import dev.venus.embr.data.InteractionIndex
 import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
 import dev.venus.embr.data.TumblrPost
@@ -92,6 +93,7 @@ fun LikesScreen(
         exhausted = false
         try {
             val page = api.likes(session)
+            page.posts.forEach { InteractionIndex.markLiked(it.idString.ifEmpty { it.id.toString() }, true) }
             posts = page.posts
             total = page.total
             AppCache.likes.value = page.posts
@@ -109,6 +111,7 @@ fun LikesScreen(
         scope.launch {
             try {
                 val page = api.likes(session, offset = posts.size)
+                page.posts.forEach { InteractionIndex.markLiked(it.idString.ifEmpty { it.id.toString() }, true) }
                 val known = posts.mapTo(HashSet()) { it.idString.ifEmpty { it.id.toString() } }
                 val fresh = page.posts.filter { (it.idString.ifEmpty { it.id.toString() }) !in known }
                 posts = posts + fresh

@@ -33,6 +33,8 @@ data class PersistedCache(
     val followingTotal: Int = 0,
     val themes: Map<String, BlogTheme?> = emptyMap(),
     val myBlogs: List<UserBlog> = emptyList(),
+    val liked: Map<String, Boolean> = emptyMap(),
+    val rebloggedTo: Map<String, String> = emptyMap(),
 )
 
 class CacheStore(context: Context) {
@@ -83,6 +85,10 @@ fun applyPersisted(cache: PersistedCache) {
     AppCache.myBlogs.value = cache.myBlogs
     ThemeCache.themes.clear()
     ThemeCache.themes.putAll(cache.themes)
+    InteractionIndex.liked.clear()
+    InteractionIndex.liked.putAll(cache.liked)
+    InteractionIndex.rebloggedTo.clear()
+    InteractionIndex.rebloggedTo.putAll(cache.rebloggedTo)
 }
 
 /** The snapshot to write. */
@@ -96,4 +102,6 @@ fun snapshotCache(): PersistedCache = PersistedCache(
     followingTotal = AppCache.followingTotal.value,
     themes = ThemeCache.themes.toMap(),
     myBlogs = AppCache.myBlogs.value,
+    liked = InteractionIndex.liked.toMap(),
+    rebloggedTo = InteractionIndex.rebloggedTo.toMap(),
 )

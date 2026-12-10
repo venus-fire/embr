@@ -37,7 +37,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import dev.venus.embr.data.InteractionIndex
 import dev.venus.embr.data.TumblrPost
+import dev.venus.embr.data.postKeyOf
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -125,6 +127,16 @@ fun PostCard(
                     Spacer(Modifier.height(4.dp))
                 }
 
+                val reblogDestination = InteractionIndex.reblogDestination(postKeyOf(post))
+                if (reblogDestination != null) {
+                    Text(
+                        text = "reblogged to $reblogDestination",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accent,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                }
+
                 Text(
                     text = buildString {
                         append(formatDate(post.timestamp))
@@ -146,7 +158,17 @@ fun PostCard(
                 val images = remember(post.idString, post.id) { postImages(post) }
                 images.forEachIndexed { index, image ->
                     Spacer(Modifier.height(10.dp))
-                    InlineImage(image = image, images = images, index = index, post = post)
+                    InlineImage(
+                        image = image,
+                        images = images,
+                        index = index,
+                        post = post,
+                        onDoubleTap = if (actions != null) {
+                            { actions.toggleLike(post) }
+                        } else {
+                            null
+                        },
+                    )
                 }
 
                 val video = remember(post.idString, post.id) { postVideo(post) }
@@ -187,7 +209,10 @@ fun PostCard(
                 }
 
                 Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (onLike != null) {
                         IconButton(onClick = onLike) {
                             Icon(
@@ -214,6 +239,7 @@ fun PostCard(
                             )
                         }
                     }
+                    Spacer(Modifier.weight(1f))
                     if (post.noteCount > 0) {
                         Text(
                             text = "${post.noteCount} notes",
