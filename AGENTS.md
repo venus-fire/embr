@@ -785,3 +785,12 @@ A build counts as good when `assembleDebug` exits 0 and
   the mark and refetches when it composes with the mark set, which covers opening
   the tab later and a reblog landing while the tab is already open. No fetch is
   made for a timeline nobody is looking at.
+
+### 0.26.8
+
+- A timeline refresh that fails while posts are on screen keeps those posts and
+  logs the failure. It used to replace them with the failure screen, which is what
+  flashed when a reblog's refresh raced the reblog request.
+- Notes gained `Modifier.animateItem` on each row, so a newly loaded page fades in
+  and the rows below settle into place. It must wrap the row in a `Box`; `NoteRow`
+  returns Unit, not a `Modifier`.

@@ -131,7 +131,16 @@ fun TimelineScreen(
             AppCache.putTimeline(blog, page.posts)
             FeedState.Ready(page.blog, page.posts, page.totalPosts)
         } catch (error: Exception) {
-            FeedState.Failed(error.message ?: error::class.simpleName ?: "request failed")
+            // A refresh that fails over posts already on screen keeps the posts.
+            // Showing a failure over content the reader can still use is worse
+            // than a stale list, and a reblog can land while this request is out.
+            val shown = (state as? FeedState.Ready)?.posts.orEmpty()
+            if (shown.isNotEmpty()) {
+                android.util.Log.w("Embr", "refresh kept old posts: ${error.message}")
+                FeedState.Ready((state as? FeedState.Ready)?.blog, shown, shown.size)
+            } else {
+                FeedState.Failed(error.message ?: error::class.simpleName ?: "request failed")
+            }
         }
         refreshing = false
     }

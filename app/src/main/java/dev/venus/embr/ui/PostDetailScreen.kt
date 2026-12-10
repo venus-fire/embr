@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -323,7 +326,18 @@ fun PostDetailScreen(
                 }
 
                 NotesState.Ready -> {
-                    items(notes.size) { index -> NoteRow(notes[index], accent, onOpenBlog = openBlog) }
+                    items(notes.size) { index ->
+                        // New pages of notes fade in and the rows below settle
+                        // instead of appearing all at once.
+                        Box(
+                            Modifier.animateItem(
+                                fadeInSpec = tween(180),
+                                placementSpec = spring(stiffness = 380f),
+                            ),
+                        ) {
+                            NoteRow(notes[index], accent, onOpenBlog = openBlog)
+                        }
+                    }
 
                     when {
                         nextBefore != null -> item {
