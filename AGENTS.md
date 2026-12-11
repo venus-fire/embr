@@ -1284,3 +1284,22 @@ installer path, and 0.31.2 was published as its target. Nothing else changed.
   when it rolls more of the same event into it, so an id alone was not enough.
 - The post detail pulls to refresh: the cached notes for that post are dropped and
   the first page is fetched again.
+
+### 0.34.0 — send a post as a message
+
+- The endpoint exists after all. Decompiling the official APK's Retrofit service
+  found `POST /v2/chats/bulkshare/post` on api.tumblr.com, which is OAuth-signable:
+  without auth it answers 401 code 5004, not 404, so it is not part of the private
+  web surface that defeated the earlier probes.
+- The body, from `qzj.a(pzj, ...)`, is JSON: `post_id`, `post_blog`, `blog` (the
+  sender's blog), `text_content`, and `dm_conversations` as a list of objects with a
+  `participants` field. A JSON body is not part of an OAuth 1.0a signature, so the
+  request is signed with no body parameters.
+- `ui/SendPostDialog.kt` lists the blogs this account follows, filters by name, and
+  sends. The participant value is the recipient's canonical hostname; the official
+  client builds it by joining the recipient and the sender, and which join it uses
+  is not readable in the decompiled code. If Tumblr rejects the shape, the dialog
+  shows its message verbatim, which is the next thing to fix.
+- The nav bar's reveal threshold went from 12 to 48 px so a small upward motion
+  does not bring it back, and the post detail's avatar now sits to the right of the
+  blog name, as it does on the cards.

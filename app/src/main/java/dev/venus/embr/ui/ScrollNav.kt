@@ -59,7 +59,9 @@ fun TrackTopLevelScroll(listState: LazyListState) {
                     hideBar(false)
                 } else if (delta > 12) {
                     hideBar(true)
-                } else if (delta < -12) {
+                } else if (delta < -48) {
+                    // A longer upward flick is needed before the bar comes back,
+                    // so a small correction on the way up does not bring it in.
                     hideBar(false)
                 }
                 lastIndex = index
