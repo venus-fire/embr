@@ -442,18 +442,17 @@ fun HomeScaffold(
                         canReturn -> "Back to where you were reading"
                         else -> "Jump to the top"
                     }
-                    Hint(tip = jumpHint) {
-                        BottomItem(
-                            icon = if (current is EmbrDestination.Dashboard && canReturn) {
-                                Icons.Filled.ArrowDownward
-                            } else {
-                                Icons.Filled.Home
-                            },
-                            label = "Dashboard",
-                            selected = current is EmbrDestination.Dashboard,
-                            onClick = { onRootPressed(EmbrDestination.Dashboard) },
-                        )
-                    }
+                    BottomItem(
+                        icon = if (current is EmbrDestination.Dashboard && canReturn) {
+                            Icons.Filled.ArrowDownward
+                        } else {
+                            Icons.Filled.Home
+                        },
+                        label = "Dashboard",
+                        selected = current is EmbrDestination.Dashboard,
+                        hint = jumpHint,
+                        onClick = { onRootPressed(EmbrDestination.Dashboard) },
+                    )
                     BottomItem(
                         icon = Icons.Filled.Person,
                         label = "My blog",
@@ -500,11 +499,21 @@ private fun androidx.compose.foundation.layout.RowScope.BottomItem(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    hint: String? = null,
 ) {
     NavigationBarItem(
         selected = selected,
         onClick = onClick,
-        icon = { Icon(icon, contentDescription = label) },
+        // The hint wraps the icon, never the item. A tooltip box around a
+        // NavigationBarItem takes the whole width of the bar, which on a small
+        // screen left one tab filling it and the others squeezed out.
+        icon = {
+            if (hint == null) {
+                Icon(icon, contentDescription = label)
+            } else {
+                Hint(hint) { Icon(icon, contentDescription = label) }
+            }
+        },
         label = { Text(label, style = MaterialTheme.typography.labelSmall) },
         colors = NavigationBarItemDefaults.colors(
             selectedIconColor = MaterialTheme.colorScheme.primary,

@@ -440,6 +440,17 @@ A build counts as good when `assembleDebug` exits 0 and
   is positioned from the same numbers, so the row under the finger and the row
   drawn under the finger agree. Rows are also tappable.
 
+## Deferred ideas
+
+Asked about and set aside, with the note that produced them:
+
+- **Per-post like check.** The Likes tab tracks which posts it has loaded, and a
+  post outside that set could ask `/v2/user/likes` about itself before drawing a
+  hollow heart. Set aside on 2026-12-10 as too many requests for the gain. The
+  current behaviour is the trailer: likes are seeded from the first five pages at
+  launch and from every page the Likes tab loads. Venus said to save it as a
+  maybe for later, so it sits here rather than in the code.
+
 ### 0.9.1
 
 - The picker's first row is centred on the point that was touched inside the
@@ -1175,17 +1186,6 @@ installer path, and 0.31.2 was published as its target. Nothing else changed.
   so an unlike on a trail root goes by id alone.
 - `InteractionIndexTest` covers the reblog case.
 
-## Deferred ideas
-
-Asked about and set aside, with the note that produced them:
-
-- **Per-post like check.** The Likes tab tracks which posts it has loaded, and a
-  post outside that set could ask `/v2/user/likes` about itself before drawing a
-  hollow heart. Set aside on 2026-12-10 as too many requests for the gain. The
-  current behaviour is the trailer: likes are seeded from the first five pages at
-  launch and from every page the Likes tab loads. Venus said to save it as a
-  maybe for later, so it sits here rather than in the code.
-
 ### 0.32.3
 
 - A blog's header has a message button. `TimelineScreen` takes `onMessageBlog`,
@@ -1258,3 +1258,10 @@ Asked about and set aside, with the note that produced them:
   "back to where you were".
 - Sending a post as a message is not offered anywhere on Tumblr's web post page
   either, which Venus checked. The in-app web view stays as a feature on its own.
+
+### 0.33.6
+
+- A `TooltipBox` wrapped around a `NavigationBarItem` takes the whole row: on a
+  small screen one tab filled the bar, the others were pushed out, and the bar grew
+  tall. `BottomItem` now takes a `hint` and wraps only its icon. Do not wrap a
+  bottom-bar item in `Hint`.
