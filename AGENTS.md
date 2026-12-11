@@ -1249,3 +1249,12 @@ Asked about and set aside, with the note that produced them:
   The detail screen opens it from a globe button. It is the compromise for sending
   a post as a message: the web page's own controls are there, and the app does not
   need an endpoint it cannot sign.
+
+### 0.33.5
+
+- `ui/Hints.kt` wraps Material 3 `TooltipBox` so an icon can carry a long-press
+  hint. Applied to the hide-seen toggle, search, the post globe and browser
+  buttons, the blog message button and the dashboard tab, where the arrow means
+  "back to where you were".
+- Sending a post as a message is not offered anywhere on Tumblr's web post page
+  either, which Venus checked. The in-app web view stays as a feature on its own.

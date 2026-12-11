@@ -315,6 +315,13 @@ fun DashboardScreen(
                                 color = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.weight(1f),
                             )
+                            Hint(
+                                tip = if (hideSeen) {
+                                    "Showing posts you have not scrolled past. Hold to change."
+                                } else {
+                                    "Hide posts you have already scrolled past"
+                                },
+                            ) {
                             IconButton(onClick = {
                                 val live = settings
                                 live.hideSeenPosts = !live.hideSeenPosts
@@ -337,12 +344,15 @@ fun DashboardScreen(
                                     },
                                 )
                             }
+                            }
+                            Hint(tip = "Search this feed or all of Tumblr") {
                             IconButton(onClick = { searching = true }) {
                                 Icon(
                                     imageVector = Icons.Filled.Search,
                                     contentDescription = "Search",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            }
                             }
                             IconButton(onClick = { openSettings() }) {
                                 Icon(

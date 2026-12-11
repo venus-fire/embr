@@ -451,12 +451,14 @@ fun BlogHeader(
                 }
             }
             if (onMessage != null) {
+                Hint(tip = "Message this blog in the Messages tab") {
                 IconButton(onClick = onMessage) {
                     Icon(
                         imageVector = Icons.Filled.Email,
                         contentDescription = "Message this blog",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
                 }
             }
             if (onOpenFollowing != null) {

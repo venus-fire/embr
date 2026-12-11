@@ -54,6 +54,7 @@ over the last one, because the app is signed with its own key.
 - **Open a post on Tumblr** from its detail. The button opens the real post page
   inside Embr, signed in with the same session, so anything the web post can do is
   there without leaving the app and without involving the official application.
+  The icon buttons explain themselves on a long press.
 - **Post detail** with the whole reblog chain, every author named and tappable,
   the date of the post, and its notes, which are cached and load as you scroll.
 - **Media in the feed**: photos, mp4 video that plays in place, and audio that

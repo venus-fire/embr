@@ -437,16 +437,23 @@ fun HomeScaffold(
                     containerColor = MaterialTheme.colorScheme.surface,
                     windowInsets = WindowInsets.navigationBars,
                 ) {
-                    BottomItem(
-                        icon = if (current is EmbrDestination.Dashboard && canReturn) {
-                            Icons.Filled.ArrowDownward
-                        } else {
-                            Icons.Filled.Home
-                        },
-                        label = "Dashboard",
-                        selected = current is EmbrDestination.Dashboard,
-                        onClick = { onRootPressed(EmbrDestination.Dashboard) },
-                    )
+                    val jumpHint = when {
+                        current !is EmbrDestination.Dashboard -> "Dashboard"
+                        canReturn -> "Back to where you were reading"
+                        else -> "Jump to the top"
+                    }
+                    Hint(tip = jumpHint) {
+                        BottomItem(
+                            icon = if (current is EmbrDestination.Dashboard && canReturn) {
+                                Icons.Filled.ArrowDownward
+                            } else {
+                                Icons.Filled.Home
+                            },
+                            label = "Dashboard",
+                            selected = current is EmbrDestination.Dashboard,
+                            onClick = { onRootPressed(EmbrDestination.Dashboard) },
+                        )
+                    }
                     BottomItem(
                         icon = Icons.Filled.Person,
                         label = "My blog",

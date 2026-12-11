@@ -470,6 +470,7 @@ fun PostDetailScreen(
                         }
                     }
                     if (post.postUrl.isNotBlank()) {
+                        Hint(tip = "Open this post on Tumblr inside the app") {
                         IconButton(onClick = { showWeb = true }) {
                             Icon(
                                 imageVector = Icons.Filled.Language,
@@ -477,6 +478,8 @@ fun PostDetailScreen(
                                 tint = accent,
                             )
                         }
+                        }
+                        Hint(tip = "Open in your browser") {
                         IconButton(onClick = {
                             val intent = Intent(Intent.ACTION_VIEW, post.postUrl.toUri())
                             runCatching { context.startActivity(intent) }
@@ -486,6 +489,7 @@ fun PostDetailScreen(
                                 contentDescription = "Open on Tumblr",
                                 tint = accent,
                             )
+                        }
                         }
                     }
                 }
