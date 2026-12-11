@@ -119,6 +119,7 @@ fun ActivityScreen(
             nextBefore = page.nextBefore
             AppCache.activity.value = page.items
         } catch (failure: Exception) {
+     failure.rethrowIfCancelled()
             error = failure.message ?: "could not load activity"
         }
         loading = false

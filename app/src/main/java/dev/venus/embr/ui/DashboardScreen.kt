@@ -156,6 +156,7 @@ fun DashboardScreen(
             dev.venus.embr.data.CacheWriter.saveNow()
             exhausted = page.isEmpty() && posts.isEmpty()
         } catch (failure: Exception) {
+     failure.rethrowIfCancelled()
             error = readableFailure(failure)
         }
         loading = false
@@ -179,6 +180,7 @@ fun DashboardScreen(
                 dev.venus.embr.data.CacheWriter.saveNow()
                 exhausted = fresh.isEmpty()
             } catch (failure: Exception) {
+     failure.rethrowIfCancelled()
                 error = failure.message ?: "could not load more"
             }
             loadingMore = false

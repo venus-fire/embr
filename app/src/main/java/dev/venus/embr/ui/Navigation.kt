@@ -34,3 +34,12 @@ val LocalOpenSettings = compositionLocalOf<() -> Unit> { {} }
 object PostOpener {
     var request by mutableStateOf<Pair<String, String>?>(null)
 }
+
+/**
+ * `runCatching` and `catch (Exception)` both swallow cancellation, which turns
+ * leaving a screen mid-load into a failure message on the next open. Every catch
+ * that turns a throwable into screen state calls this first.
+ */
+internal fun Throwable.rethrowIfCancelled() {
+    if (this is kotlinx.coroutines.CancellationException) throw this
+}

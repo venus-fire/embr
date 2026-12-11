@@ -1192,3 +1192,13 @@ Asked about and set aside, with the note that produced them:
   Tumblr sends every messaging URL to a login page when unauthenticated, so the
   route is the one its own router accepts; whether the conversation opens itself
   depends on that page's behaviour and has not been seen working on a device.
+
+### 0.32.4
+
+- Leaving a screen mid-load used to print a cancellation as a failure, because
+  `runCatching` and `catch (Exception)` both catch `CancellationException`.
+  `Throwable.rethrowIfCancelled()` in `ui/Navigation.kt` is called first in every
+  catch that turns a throwable into screen state, in `PostDetailScreen`,
+  `DashboardScreen`, `TimelineScreen`, `ActivityScreen`, `LikesScreen` and
+  `FollowingScreen`. Both notes-loading paths in the detail screen were converted
+  from `runCatching` to a try/catch for the same reason.

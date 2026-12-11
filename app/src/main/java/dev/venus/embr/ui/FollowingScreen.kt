@@ -88,6 +88,7 @@ fun FollowingScreen(
             AppCache.followingTotal.value = page.total
             exhausted = page.blogs.isEmpty()
         } catch (failure: Exception) {
+     failure.rethrowIfCancelled()
             error = failure.message ?: "could not load the list"
         }
         loading = false
@@ -105,6 +106,7 @@ fun FollowingScreen(
                 blogs = blogs + fresh
                 exhausted = fresh.isEmpty()
             } catch (failure: Exception) {
+     failure.rethrowIfCancelled()
                 error = failure.message ?: "could not load more"
             }
             loadingMore = false

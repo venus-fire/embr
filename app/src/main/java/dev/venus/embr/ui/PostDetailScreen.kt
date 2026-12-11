@@ -175,6 +175,7 @@ fun PostDetailScreen(
             loadPage(null)
             NotesState.Ready
         } catch (failure: Exception) {
+     failure.rethrowIfCancelled()
             NotesState.Failed(failure.message ?: "could not load notes")
         }
     }
@@ -192,10 +193,17 @@ fun PostDetailScreen(
                 // the total item count rather than the note count.
                 if (hasMore && !loadingMore && notes.isNotEmpty() && last >= total - 3) {
                     loadingMore = true
-                    runCatching { loadPage(nextBefore) }
-                        .onFailure {
-                            notesState = NotesState.Failed(it.message ?: "could not load more notes")
-                        }
+                    try {
+                        loadPage(nextBefore)
+                    } catch (failure: Exception) {
+                        // Leaving the screen cancels this load. That is not a
+                        // failure, and reporting it as one put an error on the
+                        // notes the next time the post was opened.
+                        failure.rethrowIfCancelled()
+                        notesState = NotesState.Failed(
+                            failure.message ?: "could not load more notes",
+                        )
+                    }
                     loadingMore = false
                 }
             }
@@ -351,10 +359,14 @@ fun PostDetailScreen(
                                     TextButton(onClick = {
                                         loadingMore = true
                                         scope.launch {
-                                            runCatching { loadPage(nextBefore) }
-                                                .onFailure {
-                                                    notesState = NotesState.Failed(it.message ?: "could not load more notes")
-                                                }
+                                            try {
+                                                loadPage(nextBefore)
+                                            } catch (failure: Exception) {
+                                                failure.rethrowIfCancelled()
+                                                notesState = NotesState.Failed(
+                                                    failure.message ?: "could not load more notes",
+                                                )
+                                            }
                                             loadingMore = false
                                         }
                                     }) { Text("Load more notes") }

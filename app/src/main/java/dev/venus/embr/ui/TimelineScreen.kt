@@ -165,6 +165,7 @@ fun TimelineScreen(
             val kept = before.filter { (it.idString.ifEmpty { it.id.toString() }) !in freshIds }
             FeedState.Ready(page.blog, page.posts + kept, page.totalPosts)
         } catch (error: Exception) {
+     error.rethrowIfCancelled()
             // A refresh that fails over posts already on screen keeps the posts.
             // Showing a failure over content the reader can still use is worse
             // than a stale list, and a reblog can land while this request is out.

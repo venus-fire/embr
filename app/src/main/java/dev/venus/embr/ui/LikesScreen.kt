@@ -101,6 +101,7 @@ fun LikesScreen(
             AppCache.likesTotal.value = page.total
             exhausted = page.posts.isEmpty()
         } catch (failure: Exception) {
+     failure.rethrowIfCancelled()
             error = failure.message ?: "could not load likes"
         }
         loading = false
@@ -119,6 +120,7 @@ fun LikesScreen(
                 posts = posts + fresh
                 exhausted = fresh.isEmpty()
             } catch (failure: Exception) {
+     failure.rethrowIfCancelled()
                 error = failure.message ?: "could not load more"
             }
             loadingMore = false
