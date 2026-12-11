@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
@@ -468,6 +469,28 @@ fun PostDetailScreen(
                         }
                     }
                     if (post.postUrl.isNotBlank()) {
+                        IconButton(onClick = {
+                            // The post link goes through the system share sheet. Tumblr
+                            // has no messaging endpoint the app can sign, so a direct
+                            // send would need the private web API, which refuses both
+                            // the OAuth token and the web cookies.
+                            val share = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, post.title ?: "A post on Tumblr")
+                                putExtra(Intent.EXTRA_TEXT, post.postUrl)
+                            }
+                            runCatching {
+                                context.startActivity(
+                                    Intent.createChooser(share, "Send post"),
+                                )
+                            }
+                        }) {
+                            Icon(
+                                imageVector = Icons.Filled.Share,
+                                contentDescription = "Send this post",
+                                tint = accent,
+                            )
+                        }
                         IconButton(onClick = {
                             val intent = Intent(Intent.ACTION_VIEW, post.postUrl.toUri())
                             runCatching { context.startActivity(intent) }

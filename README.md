@@ -51,6 +51,9 @@ over the last one, because the app is signed with its own key.
   choose the order. The composer and the reblog box take the whole screen, so a
   stray tap cannot throw away what you have written.
 - **Edit and delete** your own posts from the post detail.
+- **Send a post** from its detail with the share button. The system sheet offers
+  whatever can take a link, including the official Tumblr app, because Tumblr has
+  no messaging endpoint this app can sign.
 - **Post detail** with the whole reblog chain, every author named and tappable,
   the date of the post, and its notes, which are cached and load as you scroll.
 - **Media in the feed**: photos, mp4 video that plays in place, and audio that

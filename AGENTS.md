@@ -1230,3 +1230,12 @@ Asked about and set aside, with the note that produced them:
   keeps an index to post id map for the rows it has seen and writes the ids whose
   index is below `firstVisibleItemIndex`, so a row on screen is never counted and a
   jump that skips rows does not mark them.
+
+### 0.33.3
+
+- The post detail has a share button that fires `ACTION_SEND` with the post URL
+  through `Intent.createChooser`. A real send-as-DM is not possible: the messaging
+  service answers 401 to the OAuth token and to the web cookies, so only the
+  WebView messenger can reach it, and that page has no scriptable compose-with-
+  attachment. The share sheet hands the link to any app that can send it, and the
+  official Tumblr app is installed on the Samsung.
