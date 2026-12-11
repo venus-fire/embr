@@ -373,7 +373,7 @@ fun HomeScaffold(
                         onBack = { stack.removeAt(stack.lastIndex) },
                     )
 
-                    EmbrDestination.Messages -> MessagesScreen()
+                    EmbrDestination.Messages -> MessagesTab(myBlog = ownBlog)
 
                     EmbrDestination.Likes -> LikesScreen(
                         api = api,

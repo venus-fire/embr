@@ -1303,3 +1303,37 @@ installer path, and 0.31.2 was published as its target. Nothing else changed.
 - The nav bar's reveal threshold went from 12 to 48 px so a small upward motion
   does not bring it back, and the post detail's avatar now sits to the right of the
   blog name, as it does on the cards.
+
+### 0.35.0 — a real inbox, and what Tumblr will not let an app do
+
+Probed on the device with `--es probe messenger` (`data/MessengerProbeScreen.kt`,
+logcat tag `MessengerProbe`). Results, all from her account:
+
+- `POST https://api.tumblr.com/v2/chats/bulkshare/post` (the official client's own
+  send endpoint) answers `404 code 5003 You are not authorized` to a valid user
+  token, and `401 code 5004` unauthenticated. It is closed to other consumers, so
+  sending through it is not possible.
+- The web client uses a different, open surface on
+  `https://www.tumblr.com/api/v2/conversations`, authorised by a bearer token kept
+  in `sessionStorage.krakenSession`. `GET /api/v2/conversations?participant=<blog>`
+  returns the inbox and `GET /api/v2/conversations/messages?participant=<blog>&conversation_id=<id>`
+  returns the conversation. Both need `X-Version: redpop/3/0//redpop/` and
+  `Accept: application/json;format=camelcase`; without them Tumblr answers 404.
+- The same conversation object comes back with `messages: []`: Tumblr does not give
+  a third-party reader the message list. Threads therefore open the messenger page
+  at the right conversation, which is what `MessagesTab` does on tap.
+- `POST /api/v2/conversations/messages` answers `401 code 1022 Unable to authorize`
+  even when called from inside the messenger page with its own cookies, with and
+  without `X-CSRF-Token` / `X-Tumblr-Formkey` (the page exposes neither). Sending
+  from the app is refused at the server, so the Messages tab stays the place to
+  send, and `SendPostDialog` says that in plain words instead of showing a raw 401.
+
+Other changes: the follow list in the send dialog pages 20 at a time up to 400
+(Tumblr caps a page at 20, so the first version showed a fraction of the follows),
+`PostCard` carries a send button, the nav bar needs 48 px of upward travel to
+return, and the post detail shows the blog avatar to the right of the name.
+
+`HeadlessMessenger.session` had to read the token off the main thread: blocking the
+main thread to wait for a WebView callback deadlocked the page load and timed out
+every time. `HeadlessMessenger` awaits on `Dispatchers.IO` and `MessagesTab` calls it
+inside `withContext(Dispatchers.IO)`.

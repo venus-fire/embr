@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -73,6 +74,7 @@ fun PostCard(
     onLike: (() -> Unit)? = null,
     onDoubleTap: (() -> Unit)? = null,
     onReblog: (() -> Unit)? = null,
+    onSend: (() -> Unit)? = null,
     actions: PostActions? = null,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -288,6 +290,18 @@ fun PostCard(
                                 tint = if (liked) accent else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(34.dp),
                             )
+                        }
+                    }
+                    if (onSend != null) {
+                        Hint(tip = "Send this post in a message") {
+                            IconButton(onClick = onSend) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Send,
+                                    contentDescription = "Send this post in a message",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(30.dp),
+                                )
+                            }
                         }
                     }
                     when {

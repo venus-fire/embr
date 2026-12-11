@@ -51,8 +51,13 @@ over the last one, because the app is signed with its own key.
   choose the order. The composer and the reblog box take the whole screen, so a
   stray tap cannot throw away what you have written.
 - **Edit and delete** your own posts from the post detail.
-- **Send a post in a message** from its detail. The app asks Tumblr's own
-  chat endpoint for the blogs you follow and puts the post into a conversation.
+- **Messages** opens as a native inbox: conversations, unread counts and the blog
+  names come from Tumblr's own web API, read with the session the built-in browser
+  already holds. Opening a conversation hands it to that browser, because Tumblr
+  does not serve the message list to anything but its own page.
+- **Send a post in a message** from the feed or from its detail. The picker lists
+  every blog you follow; Tumblr refuses the send itself from a third-party app, and
+  the picker says so and points at the conversation.
 - **Open a post on Tumblr** from its detail. The button opens the real post page
   inside Embr, signed in with the same session, so anything the web post can do is
   there without leaving the app and without involving the official application.
