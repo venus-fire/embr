@@ -1265,3 +1265,9 @@ installer path, and 0.31.2 was published as its target. Nothing else changed.
   small screen one tab filled the bar, the others were pushed out, and the bar grew
   tall. `BottomItem` now takes a `hint` and wraps only its icon. Do not wrap a
   bottom-bar item in `Hint`.
+
+### 0.33.7
+
+- A save taps the vibration motor for 20 ms: `ui/Haptics.kt`, called from
+  `rememberSaver` on success and from Save all when at least one file landed. The
+  manifest gains the VIBRATE permission, which is normal and prompts for nothing.

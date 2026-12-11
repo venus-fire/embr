@@ -175,6 +175,7 @@ private fun rememberSaver(): (String, Boolean, Boolean) -> Unit {
         { url: String, isVideo: Boolean, isAudio: Boolean ->
             scope.launch {
                 val result = runCatching { saveToDownloads(context, url, isVideo, isAudio) }
+                result.onSuccess { Haptics.tap(context) }
                 val message = result.fold(
                     onSuccess = { "Saved $it to Downloads/Embr" },
                     onFailure = { "Could not save: ${it.message ?: "unknown error"}" },
@@ -535,6 +536,7 @@ fun ImageViewer(
                                         saveToDownloads(context, url, isVideo, isAudio)
                                     }.onSuccess { saved++ }
                                 }
+                                if (saved > 0) Haptics.tap(context)
                                 val message = if (saved == targets.size) {
                                     "Saved $saved files to Downloads/Embr"
                                 } else {

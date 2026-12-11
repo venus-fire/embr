@@ -60,8 +60,8 @@ over the last one, because the app is signed with its own key.
 - **Media in the feed**: photos, mp4 video that plays in place, and audio that
   keeps playing from a thin card above the navigation bar once you scroll away.
   Hold any of it to save, or use Save all in the viewer to pull every image, the
-  video and the audio from that post. Files land in `Downloads/Embr` and no
-  storage permission is needed.
+  video and the audio from that post. Files land in `Downloads/Embr`, the phone
+  gives a short buzz, and no storage permission is needed.
 - **Image viewer**: tap any picture for full screen, pinch or double tap to zoom,
   pan to the edges, swipe sideways through the rest of the post, swipe down to
   close. A profile photo opens the same way.
