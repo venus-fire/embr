@@ -1220,3 +1220,10 @@ Asked about and set aside, with the note that produced them:
   when the toggle went on, so rows seen during a session are recorded and only
   hidden the next time the toggle is switched on. The 0.33.0 pause was wrong: it
   stopped the history growing at all while the button was on.
+
+### 0.33.2
+
+- A post is recorded as seen once it has been scrolled entirely past. The recorder
+  keeps an index to post id map for the rows it has seen and writes the ids whose
+  index is below `firstVisibleItemIndex`, so a row on screen is never counted and a
+  jump that skips rows does not mark them.

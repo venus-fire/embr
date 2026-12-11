@@ -37,9 +37,10 @@ over the last one, because the app is signed with its own key.
 - **Filtered tags** in Settings hide any post carrying a tag you name, across the
   dashboard, your blog and search results.
 - **Hide seen posts**: the eye button beside the search button leaves out what the
-  dashboard had already shown you when you switched it on, so a feed can be
-  scrolled again without re-reading it. The app keeps recording as you scroll, and
-  the newer views take effect the next time you switch the button on. Settings >
+  dashboard had already scrolled past when you switched it on, so a feed can be
+  scrolled again without re-reading it. A post counts as seen once you have gone
+  past it, not when it appears, and the app keeps recording while the button is on,
+  with the newer views taking effect the next time you switch it on. Settings >
   Data can forget that history.
 - **Like and reblog** from any card. Double tapping a post likes it, with the
   double-tap window adjustable in Settings. Holding the reblog button offers a

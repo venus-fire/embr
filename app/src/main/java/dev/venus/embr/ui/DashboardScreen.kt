@@ -146,15 +146,20 @@ fun DashboardScreen(
 
     // A post counts as seen once it has been on screen, which is what the toggle
     // hides. Recording only the visible rows keeps the set to what was looked at.
-    // Every row that has been on screen is recorded. The toggle filters against a
-    // snapshot taken when it was switched on, so recording here cannot pull a row
-    // out of the list the reader is looking at.
-    LaunchedEffect(listState, visiblePosts.size) {
+    // A post is recorded once it has been scrolled all the way past. Its row
+    // disappears above the top edge, so the keys are collected while the rows are
+    // visible and written when the first visible row moves beyond them.
+    LaunchedEffect(listState) {
+        val keyByIndex = mutableMapOf<Int, String>()
         snapshotFlow {
-            listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
-        }.collect { keys ->
+            val info = listState.layoutInfo
+            val rows = info.visibleItemsInfo.map { it.index to (it.key as? String) }
+            rows to listState.firstVisibleItemIndex
+        }.collect { (rows, first) ->
+            rows.forEach { (index, key) -> if (key != null) keyByIndex[index] = key }
+            val passed = keyByIndex.filterKeys { it < first }.values
             var changed = false
-            keys.forEach { id ->
+            passed.forEach { id ->
                 if (AppCache.seenPosts[id] != true) {
                     AppCache.seenPosts[id] = true
                     changed = true
@@ -163,6 +168,7 @@ fun DashboardScreen(
             if (changed) {
                 AppCache.seenVersion.value += 1
                 dev.venus.embr.data.CacheWriter.saveNow()
+                keyByIndex.keys.removeAll { it < first }
             }
         }
     }
