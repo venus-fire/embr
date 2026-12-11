@@ -21,6 +21,25 @@ object InteractionIndex {
 
     fun isLiked(postId: String): Boolean = liked[postId] == true
 
+    /**
+     * The post id that carries the like, or null when this one is not liked.
+     *
+     * A reblog in My blog has an id of its own, while the like sits on the post
+     * that was reblogged. Checking the trail is what makes a heart filled there
+     * when the original was liked from the dashboard or on the web.
+     */
+    fun likedKeyOf(post: TumblrPost): String? {
+        val own = postKeyOf(post)
+        if (liked[own] == true) return own
+        val trailIds = buildList {
+            post.trail.firstOrNull { it.isRootItem }?.post?.id?.let { add(it) }
+            post.trail.forEach { entry -> entry.post?.id?.let { add(it) } }
+        }
+        return trailIds.firstOrNull { it.isNotBlank() && liked[it] == true }
+    }
+
+    fun isLikedAnywhere(post: TumblrPost): Boolean = likedKeyOf(post) != null
+
     fun markLiked(postId: String, value: Boolean) {
         if (postId.isNotBlank()) liked[postId] = value
     }

@@ -74,6 +74,27 @@ class InteractionIndexTest {
     }
 
     @Test
+    fun `a reblog shows the like that sits on the post it came from`() {
+        val raw = """
+            {
+              "id_string": "1200",
+              "blog_name": "venus--fire",
+              "trail": [
+                { "is_root_item": true, "post": { "id": "700" }, "content": "<p>original</p>" },
+                { "post": { "id": "1200" }, "content": "<p>mine</p>" }
+              ]
+            }
+        """.trimIndent()
+        val post = kotlinx.serialization.json.Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        }.decodeFromString<TumblrPost>(raw)
+        InteractionIndex.markLiked("700", true)
+        assertTrue(InteractionIndex.isLikedAnywhere(post))
+        assertEquals("700", InteractionIndex.likedKeyOf(post))
+    }
+
+    @Test
     fun `likes are remembered and can be undone`() = kotlinx.coroutines.runBlocking {
         InteractionIndex.markLiked("500", true)
         assertTrue(InteractionIndex.isLiked("500"))

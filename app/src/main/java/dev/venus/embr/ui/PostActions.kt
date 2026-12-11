@@ -135,17 +135,22 @@ class PostActions internal constructor(
     var picker by mutableStateOf<ReblogPicker?>(null)
         private set
 
-    fun isLiked(post: TumblrPost): Boolean = InteractionIndex.isLiked(keyOf(post))
+    fun isLiked(post: TumblrPost): Boolean = InteractionIndex.isLikedAnywhere(post)
 
     fun toggleLike(post: TumblrPost) {
-        val key = keyOf(post)
-        val next = !InteractionIndex.isLiked(key)
+        // Unliking acts on whichever post actually carries the like, so a filled
+        // heart on a reblog clears the original instead of liking a second copy.
+        val key = InteractionIndex.likedKeyOf(post) ?: keyOf(post)
+        val next = InteractionIndex.liked[key] != true
         if (next && (post.id == 0L && post.idString.isBlank())) return
         InteractionIndex.markLiked(key, next)
         note = null
         scope.launch {
             runCatching {
-                api.like(session, key, post.reblogKey, next)
+                // The reblog key belongs to this post. When the like sits on the
+                // trail root, it is not ours to send, so unlike goes by id alone.
+                val reblogKey = if (key == keyOf(post)) post.reblogKey else ""
+                api.like(session, key, reblogKey, next)
             }.onFailure { failure ->
                 // Put the heart back rather than leaving a lie on screen.
                 InteractionIndex.markLiked(key, !next)

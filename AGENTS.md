@@ -1161,3 +1161,13 @@ installer path, and 0.31.2 was published as its target. Nothing else changed.
   want a notification posted behind an update. The installer activity in its own
   task is the whole handoff, and the app returns through the installer or the
   launcher.
+
+### 0.32.2
+
+- A filled heart in My blog was impossible for a reblog. `isLiked` asked only for
+  the post's own id, while a like sits on the post the reblog came from, so the
+  trail has to be consulted. `InteractionIndex.likedKeyOf` returns the id that
+  carries the like, `likedKeyOf` falls back through the trail root and then every
+  trail entry, and `toggleLike` acts on that id. A reblog key belongs to one post,
+  so an unlike on a trail root goes by id alone.
+- `InteractionIndexTest` covers the reblog case.
