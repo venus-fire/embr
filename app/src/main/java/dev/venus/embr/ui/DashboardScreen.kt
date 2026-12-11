@@ -93,13 +93,23 @@ fun DashboardScreen(
     val blocked = settings.blockedTags
     // Posts carrying a blocked tag never reach the list.
     val hideSeen = settings.hideSeenPosts
-    val seen = AppCache.seenPosts
-    val visiblePosts = remember(posts, blocked, hideSeen, AppCache.seenVersion.value) {
+    // What was already seen when the toggle was switched on. Recording carries on
+    // while it is on, but those new views only take effect the next time it is
+    // switched on, so rows never disappear under the reader's finger.
+    var hiddenIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(hideSeen) {
+        hiddenIds = if (hideSeen) {
+            AppCache.seenPosts.filterValues { it }.keys.toSet()
+        } else {
+            emptySet()
+        }
+    }
+    val visiblePosts = remember(posts, blocked, hideSeen, hiddenIds) {
         posts.filter { post ->
             val unblocked = blocked.isEmpty() || post.tags.none { tag ->
                 blocked.any { it.equals(tag, ignoreCase = true) }
             }
-            val unseen = !hideSeen || AppCache.seenPosts[post.idString.ifEmpty { post.id.toString() }] != true
+            val unseen = !hideSeen || (post.idString.ifEmpty { post.id.toString() }) !in hiddenIds
             unblocked && unseen
         }
     }
@@ -136,11 +146,10 @@ fun DashboardScreen(
 
     // A post counts as seen once it has been on screen, which is what the toggle
     // hides. Recording only the visible rows keeps the set to what was looked at.
-    // Recording stops while the toggle is on. Marking rows as they appear would
-    // delete them from the list under the reader's finger; they are recorded when
-    // the toggle goes back off.
-    LaunchedEffect(listState, hideSeen, visiblePosts.size) {
-        if (hideSeen) return@LaunchedEffect
+    // Every row that has been on screen is recorded. The toggle filters against a
+    // snapshot taken when it was switched on, so recording here cannot pull a row
+    // out of the list the reader is looking at.
+    LaunchedEffect(listState, visiblePosts.size) {
         snapshotFlow {
             listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
         }.collect { keys ->

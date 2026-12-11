@@ -1212,3 +1212,11 @@ Asked about and set aside, with the note that produced them:
   because marking rows as they appear would delete them from the list under the
   reader's finger. `AppCache.seenVersion` keys the filter, and Settings > Data has
   "Forget posts I have seen".
+
+### 0.33.1
+
+- Recording does not pause while the hide-seen toggle is on. The filter uses
+  `hiddenIds`, a snapshot of `AppCache.seenPosts` taken in `LaunchedEffect(hideSeen)`
+  when the toggle went on, so rows seen during a session are recorded and only
+  hidden the next time the toggle is switched on. The 0.33.0 pause was wrong: it
+  stopped the history growing at all while the button was on.
