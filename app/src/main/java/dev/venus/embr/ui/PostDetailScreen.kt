@@ -36,7 +36,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
@@ -120,6 +120,7 @@ fun PostDetailScreen(
     var notesState by remember(post.idString) { mutableStateOf<NotesState>(NotesState.Loading) }
     var loadingMore by remember(post.idString) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var showWeb by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
     var barVisible by remember { mutableStateOf(true) }
@@ -469,25 +470,10 @@ fun PostDetailScreen(
                         }
                     }
                     if (post.postUrl.isNotBlank()) {
-                        IconButton(onClick = {
-                            // The post link goes through the system share sheet. Tumblr
-                            // has no messaging endpoint the app can sign, so a direct
-                            // send would need the private web API, which refuses both
-                            // the OAuth token and the web cookies.
-                            val share = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, post.title ?: "A post on Tumblr")
-                                putExtra(Intent.EXTRA_TEXT, post.postUrl)
-                            }
-                            runCatching {
-                                context.startActivity(
-                                    Intent.createChooser(share, "Send post"),
-                                )
-                            }
-                        }) {
+                        IconButton(onClick = { showWeb = true }) {
                             Icon(
-                                imageVector = Icons.Filled.Share,
-                                contentDescription = "Send this post",
+                                imageVector = Icons.Filled.Language,
+                                contentDescription = "Open this post on Tumblr inside the app",
                                 tint = accent,
                             )
                         }
@@ -505,6 +491,10 @@ fun PostDetailScreen(
                 }
             }
         }
+    }
+
+    if (showWeb) {
+        PostWebView(url = post.postUrl, onClose = { showWeb = false })
     }
 
     if (showEdit) {

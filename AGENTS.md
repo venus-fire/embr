@@ -1239,3 +1239,13 @@ Asked about and set aside, with the note that produced them:
   WebView messenger can reach it, and that page has no scriptable compose-with-
   attachment. The share sheet hands the link to any app that can send it, and the
   official Tumblr app is installed on the Samsung.
+
+### 0.33.4
+
+- The share button is gone. Nothing in the app hands work to the official Tumblr
+  application, by instruction on 2026-12-10.
+- `ui/PostWebView.kt` shows `post.postUrl` in an in-app WebView with the shared
+  cookie jar, third-party cookies off, and non-Tumblr hosts sent to the browser.
+  The detail screen opens it from a globe button. It is the compromise for sending
+  a post as a message: the web page's own controls are there, and the app does not
+  need an endpoint it cannot sign.
