@@ -1202,3 +1202,13 @@ Asked about and set aside, with the note that produced them:
   `DashboardScreen`, `TimelineScreen`, `ActivityScreen`, `LikesScreen` and
   `FollowingScreen`. Both notes-loading paths in the detail screen were converted
   from `runCatching` to a try/catch for the same reason.
+
+### 0.33.0
+
+- The dashboard header has an eye button left of search, backed by
+  `AppSettings.hideSeenPosts`. Posts that have been on screen are recorded in
+  `AppCache.seenPosts`, persisted with the rest of the cache, and filtered out of
+  `visiblePosts` while the toggle is on. Recording pauses while the toggle is on,
+  because marking rows as they appear would delete them from the list under the
+  reader's finger. `AppCache.seenVersion` keys the filter, and Settings > Data has
+  "Forget posts I have seen".

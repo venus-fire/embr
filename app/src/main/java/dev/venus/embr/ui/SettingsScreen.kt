@@ -720,6 +720,27 @@ fun SettingsScreen(
                 },
             )
 
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Forget posts I have seen",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        AppCache.seenPosts.clear()
+                        AppCache.seenVersion.value += 1
+                        dev.venus.embr.data.CacheWriter.saveNow()
+                    }
+                    .padding(vertical = 10.dp),
+            )
+            Text(
+                text = "The dashboard hides posts it has already shown when the eye " +
+                    "button is on. This clears that history, so every post comes back.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             SectionTitle("Feed order")
             Text(
                 text = "There is no setting for feed order because Tumblr does not offer one. " +

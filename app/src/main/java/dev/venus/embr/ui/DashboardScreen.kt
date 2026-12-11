@@ -30,6 +30,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -90,9 +92,15 @@ fun DashboardScreen(
     }
     val blocked = settings.blockedTags
     // Posts carrying a blocked tag never reach the list.
-    val visiblePosts = remember(posts, blocked) {
-        if (blocked.isEmpty()) posts else posts.filter { post ->
-            post.tags.none { tag -> blocked.any { it.equals(tag, ignoreCase = true) } }
+    val hideSeen = settings.hideSeenPosts
+    val seen = AppCache.seenPosts
+    val visiblePosts = remember(posts, blocked, hideSeen, AppCache.seenVersion.value) {
+        posts.filter { post ->
+            val unblocked = blocked.isEmpty() || post.tags.none { tag ->
+                blocked.any { it.equals(tag, ignoreCase = true) }
+            }
+            val unseen = !hideSeen || AppCache.seenPosts[post.idString.ifEmpty { post.id.toString() }] != true
+            unblocked && unseen
         }
     }
     val detailHost = LocalDetailHost.current
@@ -124,6 +132,30 @@ fun DashboardScreen(
 
     LaunchedEffect(posts) {
         cache.load(posts.map { it.blogName }.distinct(), session)
+    }
+
+    // A post counts as seen once it has been on screen, which is what the toggle
+    // hides. Recording only the visible rows keeps the set to what was looked at.
+    // Recording stops while the toggle is on. Marking rows as they appear would
+    // delete them from the list under the reader's finger; they are recorded when
+    // the toggle goes back off.
+    LaunchedEffect(listState, hideSeen, visiblePosts.size) {
+        if (hideSeen) return@LaunchedEffect
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
+        }.collect { keys ->
+            var changed = false
+            keys.forEach { id ->
+                if (AppCache.seenPosts[id] != true) {
+                    AppCache.seenPosts[id] = true
+                    changed = true
+                }
+            }
+            if (changed) {
+                AppCache.seenVersion.value += 1
+                dev.venus.embr.data.CacheWriter.saveNow()
+            }
+        }
     }
 
     LaunchedEffect(session.token, attempt) {
@@ -268,6 +300,28 @@ fun DashboardScreen(
                                 color = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.weight(1f),
                             )
+                            IconButton(onClick = {
+                                val live = settings
+                                live.hideSeenPosts = !live.hideSeenPosts
+                            }) {
+                                Icon(
+                                    imageVector = if (hideSeen) {
+                                        Icons.Filled.VisibilityOff
+                                    } else {
+                                        Icons.Filled.Visibility
+                                    },
+                                    contentDescription = if (hideSeen) {
+                                        "Showing unseen posts only"
+                                    } else {
+                                        "Hide posts already seen"
+                                    },
+                                    tint = if (hideSeen) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
                             IconButton(onClick = { searching = true }) {
                                 Icon(
                                     imageVector = Icons.Filled.Search,

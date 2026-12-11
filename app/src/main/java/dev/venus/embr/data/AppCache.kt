@@ -71,10 +71,19 @@ object AppCache {
     val navReturnPos = mutableStateMapOf<String, Pair<Int, Int>>()
 
     /**
+     * Posts this phone has shown in a feed. The timeline can hide them, which is
+     * what makes it possible to scroll a dashboard without re-reading it.
+     */
+    val seenPosts = mutableStateMapOf<String, Boolean>()
+
+    /**
      * Activity the reader has opened or cleared. Tumblr keeps reporting an item as
      * unread until you read it on the web, so the app keeps its own answer.
      */
     val readActivity = mutableStateMapOf<String, Boolean>()
+
+    /** Bumped when the seen set changes, so filters can key on it. */
+    val seenVersion = androidx.compose.runtime.mutableStateOf(0)
 
     /** Bumped when the background check finds activity the screens should show. */
     val activityRevision = androidx.compose.runtime.mutableStateOf(0)
@@ -95,6 +104,7 @@ object AppCache {
         navReturn.clear()
         activityRevision.value = 0
         readActivity.clear()
+        seenPosts.clear()
         navReturnPos.clear()
     }
 }
