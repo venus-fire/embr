@@ -338,11 +338,14 @@ A build counts as good when `assembleDebug` exits 0 and
 
 ### Persistence, media viewer, audio and the blog picker (2026-12-09)
 
-- `data/Persistence.kt` writes the feeds and every blog theme to
-  `filesDir/embr-cache.json`, debounced 1.5 s after a change and written through
-  a temp file then renamed. A cold start paints the last snapshot before any
-  request goes out. Themes now live in `ThemeCache`, shared by every screen,
-  instead of inside one `BlogColorCache` instance.
+- `data/Persistence.kt` writes the feeds, blog themes and the reader's own state
+  to `filesDir/embr-cache.json`, debounced 1.5 s after a change and written
+  through a temp file then renamed. The per-person state in that file is
+  `liked`/`rebloggedTo`, `positions`/`topKeys`/`navReturn` for scroll, `readActivity`
+  for cleared activity dots and `seenPosts` for the hide-seen toggle. A cold start
+  paints the last snapshot before any request goes out. Themes live in
+  `ThemeCache`, shared by every screen, instead of inside one `BlogColorCache`
+  instance.
 - Tapping an image opens `ImageViewer`: full screen, pinch and drag, double tap
   for 2.5x, hold to save. It no longer opens the post. A card tap still does.
 - Images size themselves from the post's own width and height, so a tall photo
