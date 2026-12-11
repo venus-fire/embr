@@ -85,7 +85,6 @@ fun DashboardScreen(
     val scope = rememberCoroutineScope()
     val cache = remember(api) { BlogColorCache(api) }
     var openPost by remember(session.token) { mutableStateOf<TumblrPost?>(null) }
-    var sendTarget by remember { mutableStateOf<TumblrPost?>(null) }
     var searching by remember { mutableStateOf(false) }
     val appContext = androidx.compose.ui.platform.LocalContext.current
     val settings = remember(session.token, appContext) {
@@ -389,7 +388,6 @@ fun DashboardScreen(
                         onLike = { actions.toggleLike(post) },
                         actions = actions,
                         onDoubleTap = { actions.toggleLike(post) },
-                        onSend = { sendTarget = post },
                         onClick = { openPost = post },
                     )
                 }
@@ -430,15 +428,6 @@ fun DashboardScreen(
                     onClose = { searching = false },
                 )
             }
-        }
-
-        sendTarget?.let { target ->
-            SendPostDialog(
-                api = api,
-                session = session,
-                post = target,
-                onClose = { sendTarget = null },
-            )
         }
 
         // The detail screen slides in over the feed rather than replacing it, so

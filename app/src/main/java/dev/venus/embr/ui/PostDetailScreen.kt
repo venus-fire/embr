@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -123,7 +122,6 @@ fun PostDetailScreen(
     var loadingMore by remember(post.idString) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var showWeb by remember { mutableStateOf(false) }
-    var showSend by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
     var barVisible by remember { mutableStateOf(true) }
@@ -140,8 +138,7 @@ fun PostDetailScreen(
             }
             // Small movements are finger noise; only a real drag moves the bar.
             if (moved > 12) barVisible = false
-            // Same buffer as the feeds: a short correction upward should not bring
-            // this bar back.
+            // Same buffer as the feeds.
             if (moved < -48 || index == 0 && offset < 24) barVisible = true
             lastIndex = index
             lastOffset = offset
@@ -451,8 +448,6 @@ fun PostDetailScreen(
                                 .weight(1f, fill = false)
                                 .clickable { openBlog(post.blogName) },
                         )
-                        // The avatar sits on the right of the name, the way it does
-                        // on the cards in the feeds.
                         if (post.blogName.isNotBlank()) {
                             Box(Modifier.padding(start = 8.dp)) {
                                 BlogAvatar(blog = post.blogName, size = 34.dp)
@@ -505,15 +500,6 @@ fun PostDetailScreen(
                         }
                     }
                     if (post.postUrl.isNotBlank()) {
-                        Hint(tip = "Send this post in a message") {
-                        IconButton(onClick = { showSend = true }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Send,
-                                contentDescription = "Send this post in a message",
-                                tint = accent,
-                            )
-                        }
-                        }
                         Hint(tip = "Open this post on Tumblr inside the app") {
                         IconButton(onClick = { showWeb = true }) {
                             Icon(
@@ -544,15 +530,6 @@ fun PostDetailScreen(
 
     if (showWeb) {
         PostWebView(url = post.postUrl, onClose = { showWeb = false })
-    }
-
-    if (showSend && actions != null) {
-        SendPostDialog(
-            api = api,
-            session = session,
-            post = post,
-            onClose = { showSend = false },
-        )
     }
 
     if (showEdit) {

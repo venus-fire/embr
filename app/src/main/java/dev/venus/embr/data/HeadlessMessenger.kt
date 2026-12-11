@@ -31,68 +31,6 @@ object HeadlessMessenger {
         return parseUnread(reply)
     }
 
-    /**
-     * The bearer token the messenger page keeps in `sessionStorage`.
-     *
-     * That token is what makes the web messenger's own API reachable from the
-     * app: `www.tumblr.com/api/v2/conversations` accepts it, while every
-     * third-party attempt with an OAuth token is refused.
-     */
-    suspend fun session(context: Context, blog: String, timeoutMs: Long = 45_000): String? {
-        val result = java.util.concurrent.atomic.AtomicReference<String?>(null)
-        val done = CountDownLatch(1)
-        val main = Handler(Looper.getMainLooper())
-        var view: WebView? = null
-        var finished = false
-
-        fun finish(value: String?) {
-            if (finished) return
-            finished = true
-            result.set(value)
-            main.post {
-                runCatching { view?.stopLoading() }
-                runCatching { view?.destroy() }
-            }
-            done.countDown()
-        }
-
-        main.post {
-            runCatching {
-                val web = build(context)
-                view = web
-                web.webViewClient = object : WebViewClient() {
-                    override fun onPageFinished(v: WebView?, url: String?) {
-                        android.util.Log.i("EmbrMsg", "session page finished: " + url)
-                        main.postDelayed({
-                            v?.evaluateJavascript(
-                                "sessionStorage.getItem('krakenSession') || ''",
-                            ) { value ->
-                                val text = unescapeEval(value.orEmpty()).trim()
-                                android.util.Log.i("EmbrMsg", "session raw=" + value + " parsed len=" + text.length)
-                                finish(text.ifBlank { null })
-                            }
-                        }, 5000)
-                    }
-                }
-                web.loadUrl(PAGE)
-            }.onFailure {
-                android.util.Log.w("EmbrMsg", "session webview failed: " + it)
-                finish(null)
-            }
-        }
-
-        if (!kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
-                // The WebView's callbacks run on the main thread, so waiting on it
-                // there would deadlock the page load and time out every time.
-                done.await(timeoutMs, TimeUnit.MILLISECONDS)
-            }
-        ) {
-            android.util.Log.w("EmbrMsg", "session timed out")
-            finish(null)
-        }
-        return result.get()
-    }
-
     /** What the page reported, for the Check messages now button. */
     suspend fun diagnose(context: Context, blog: String): String {
         val cookies = runCatching {
@@ -148,12 +86,7 @@ object HeadlessMessenger {
             }.onFailure { finish(null) }
         }
 
-        if (!kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
-                done.await(timeoutMs, TimeUnit.MILLISECONDS)
-            }
-        ) {
-            finish(null)
-        }
+        if (!done.await(timeoutMs, TimeUnit.MILLISECONDS)) finish(null)
         return result.get()
     }
 

@@ -85,7 +85,6 @@ fun TimelineScreen(
     modifier: Modifier = Modifier,
 ) {
     var showNewPost by remember { mutableStateOf(false) }
-    var sendTarget by remember { mutableStateOf<TumblrPost?>(null) }
     var state by remember(blog) {
         val cached = AppCache.timeline(blog)
         mutableStateOf(if (cached.isEmpty()) FeedState.Loading else FeedState.Ready(null, cached, cached.size))
@@ -289,7 +288,6 @@ fun TimelineScreen(
                         onLike = { actions.toggleLike(post) },
                         actions = actions,
                         onDoubleTap = { actions.toggleLike(post) },
-                        onSend = { sendTarget = post },
                         onClick = { openPost = post },
                     )
                 }
@@ -344,15 +342,6 @@ fun TimelineScreen(
                 }
             }
         }
-    }
-
-    sendTarget?.let { target ->
-        SendPostDialog(
-            api = api,
-            session = session,
-            post = target,
-            onClose = { sendTarget = null },
-        )
     }
 
     if (showNewPost) {

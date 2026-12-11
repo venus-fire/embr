@@ -66,12 +66,6 @@ class MainActivity : ComponentActivity() {
             MessengerSession.obtain(this)
         }
         setContent {
-            // Diagnostic surface, only reachable from adb:
-            //   adb shell am start -n dev.venus.embr/.MainActivity --es probe messenger
-            if (intent?.getStringExtra("probe") == "messenger") {
-                dev.venus.embr.data.MessengerProbeScreen()
-                return@setContent
-            }
             val settings = remember { AppSettings(applicationContext) }
             EmbrTheme(settings) {
                 Surface(
