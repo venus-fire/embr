@@ -56,7 +56,8 @@ over the last one, because the app is signed with its own key.
   there without leaving the app and without involving the official application.
   The icon buttons explain themselves on a long press.
 - **Post detail** with the whole reblog chain, every author named and tappable,
-  the date of the post, and its notes, which are cached and load as you scroll.
+  the date of the post, and its notes, which are cached, load as you scroll and
+  refresh with a pull.
 - **Media in the feed**: photos, mp4 video that plays in place, and audio that
   keeps playing from a thin card above the navigation bar once you scroll away.
   Hold any of it to save, or use Save all in the viewer to pull every image, the

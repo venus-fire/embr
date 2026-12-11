@@ -139,6 +139,12 @@ fun applyPersisted(cache: PersistedCache) {
     InteractionIndex.liked.putAll(cache.liked)
     InteractionIndex.rebloggedTo.clear()
     InteractionIndex.rebloggedTo.putAll(cache.rebloggedTo)
+    // These were saved but never restored, which is why cleared activity dots came
+    // back after every restart and the seen history looked empty on a new launch.
+    AppCache.readActivity.clear()
+    AppCache.readActivity.putAll(cache.readActivity)
+    AppCache.seenPosts.clear()
+    AppCache.seenPosts.putAll(cache.seenPosts)
 }
 
 /** The snapshot to write. */

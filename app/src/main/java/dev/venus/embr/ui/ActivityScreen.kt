@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import dev.venus.embr.data.ActivityItem
+import dev.venus.embr.data.ActivityRead
 import dev.venus.embr.data.AppCache
 import dev.venus.embr.data.Session
 import dev.venus.embr.data.TumblrApi
@@ -200,7 +201,7 @@ fun ActivityScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 item {
-                    val newCount = feed.count { it.unread && AppCache.readActivity[it.id] != true }
+                    val newCount = ActivityRead.countUnread(feed)
                     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -213,11 +214,7 @@ fun ActivityScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             TextButton(
-                                onClick = {
-                                    feed.filter { it.unread }
-                                        .forEach { AppCache.readActivity[it.id] = true }
-                                    dev.venus.embr.data.CacheWriter.saveNow()
-                                },
+                                onClick = { ActivityRead.markAllRead(feed) },
                                 enabled = newCount > 0,
                             ) { Text("Clear new") }
                         }
@@ -245,10 +242,7 @@ fun ActivityScreen(
                         onClick = {
                             // Opening it is what clears the dot, whether or not the
                             // post itself can be fetched.
-                            if (item.unread) {
-                                AppCache.readActivity[item.id] = true
-                                dev.venus.embr.data.CacheWriter.saveNow()
-                            }
+                            if (item.unread) ActivityRead.markRead(item)
                             val postId = item.targetPostId.ifBlank { item.postId }
                             val postBlog = item.targetBlog.ifBlank { blog }
                             if (postId.isBlank()) return@ActivityRow
@@ -389,7 +383,7 @@ private fun ActivityRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (item.unread && AppCache.readActivity[item.id] != true) {
+                if (item.unread && !ActivityRead.isRead(item)) {
                     Spacer(Modifier.width(6.dp))
                     Box(Modifier.size(6.dp).background(accent, CircleShape))
                 }

@@ -1271,3 +1271,16 @@ installer path, and 0.31.2 was published as its target. Nothing else changed.
 - A save taps the vibration motor for 20 ms: `ui/Haptics.kt`, called from
   `rememberSaver` on success and from Save all when at least one file landed. The
   manifest gains the VIBRATE permission, which is normal and prompts for nothing.
+
+### 0.33.8
+
+- Cleared activity dots came back after a restart because `applyPersisted` never
+  restored `readActivity` or `seenPosts`: both were written to the cache file and
+  never read back. `ActivityReadTest` covers the round trip and failed before this
+  fix. This is the same class of bug as the scroll positions in 0.27.1, so check
+  both directions whenever a persisted field is added.
+- `data/ActivityRead.kt` keys an item by its id and by a signature built from type,
+  from blog, target blog, target post id and timestamp. Tumblr changes an item's id
+  when it rolls more of the same event into it, so an id alone was not enough.
+- The post detail pulls to refresh: the cached notes for that post are dropped and
+  the first page is fetched again.

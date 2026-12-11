@@ -94,6 +94,7 @@ import java.util.Locale
  * scrolls down and returns as it scrolls up, so the top of the screen is always
  * content.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PostDetailScreen(
     post: TumblrPost,
@@ -211,7 +212,32 @@ fun PostDetailScreen(
             }
     }
 
+    var refreshingNotes by remember(post.idString) { mutableStateOf(false) }
+    var notesReload by remember(post.idString) { mutableStateOf(0) }
+    LaunchedEffect(post.idString, notesReload) {
+        if (notesReload == 0) return@LaunchedEffect
+        // A pull drops the cached page and asks again, so a post that gained notes
+        // while it was open shows them.
+        AppCache.notes.remove(cacheKey)
+        notes = emptyList()
+        nextBefore = null
+        notesState = NotesState.Loading
+        notesState = try {
+            loadPage(null)
+            NotesState.Ready
+        } catch (failure: Exception) {
+            failure.rethrowIfCancelled()
+            NotesState.Failed(failure.message ?: "could not load notes")
+        }
+        refreshingNotes = false
+    }
+
     Box(modifier.fillMaxSize()) {
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = refreshingNotes,
+            onRefresh = { refreshingNotes = true; notesReload++ },
+            modifier = Modifier.fillMaxSize(),
+        ) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -496,6 +522,7 @@ fun PostDetailScreen(
             }
         }
     }
+        }
 
     if (showWeb) {
         PostWebView(url = post.postUrl, onClose = { showWeb = false })
