@@ -64,6 +64,23 @@ object MessengerSession {
         }
     }
 
+    /** A conversation the Messages tab should open when it is next shown. */
+    var pendingConversation = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    /** Tumblr's own route for a conversation with one blog. */
+    fun conversationUrl(blog: String): String =
+        "https://www.tumblr.com/messaging/" + android.net.Uri.encode(blog.trim())
+
+    fun openConversation(blog: String) {
+        if (blog.isNotBlank()) pendingConversation.value = blog.trim()
+    }
+
+    fun consumeConversation(): String? {
+        val target = pendingConversation.value
+        pendingConversation.value = null
+        return target
+    }
+
     fun obtain(context: Context): WebView {
         instance?.let { existing ->
             // A WebView cannot have two parents, so clear the old holder before

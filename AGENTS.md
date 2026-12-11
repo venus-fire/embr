@@ -1171,3 +1171,24 @@ installer path, and 0.31.2 was published as its target. Nothing else changed.
   trail entry, and `toggleLike` acts on that id. A reblog key belongs to one post,
   so an unlike on a trail root goes by id alone.
 - `InteractionIndexTest` covers the reblog case.
+
+## Deferred ideas
+
+Asked about and set aside, with the note that produced them:
+
+- **Per-post like check.** The Likes tab tracks which posts it has loaded, and a
+  post outside that set could ask `/v2/user/likes` about itself before drawing a
+  hollow heart. Set aside on 2026-12-10 as too many requests for the gain. The
+  current behaviour is the trailer: likes are seeded from the first five pages at
+  launch and from every page the Likes tab loads. Venus said to save it as a
+  maybe for later, so it sits here rather than in the code.
+
+### 0.32.3
+
+- A blog's header has a message button. `TimelineScreen` takes `onMessageBlog`,
+  `HomeScaffold` turns it into `MessengerSession.openConversation(blog)` and a
+  switch to the Messages tab, and `MessagesScreen` consumes the target and loads
+  `https://www.tumblr.com/messaging/<blog>` in the page it already keeps alive.
+  Tumblr sends every messaging URL to a login page when unauthenticated, so the
+  route is the one its own router accepts; whether the conversation opens itself
+  depends on that page's behaviour and has not been seen working on a device.

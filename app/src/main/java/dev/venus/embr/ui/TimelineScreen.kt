@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -67,6 +68,7 @@ private sealed interface FeedState {
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun TimelineScreen(
+    onMessageBlog: ((String) -> Unit)? = null,
     api: TumblrApi,
     session: Session,
     blog: String,
@@ -75,6 +77,7 @@ fun TimelineScreen(
     titleFallback: String = "",
     onOpenLikes: (() -> Unit)? = null,
     onOpenFollowing: (() -> Unit)? = null,
+    onMessage: (() -> Unit)? = null,
     blogChoices: List<String> = emptyList(),
     onChooseBlog: ((String) -> Unit)? = null,
     allowPosting: Boolean = false,
@@ -258,6 +261,9 @@ fun TimelineScreen(
                         fallbackName = titleFallback.ifBlank { blog },
                         onOpenLikes = onOpenLikes,
                         onOpenFollowing = onOpenFollowing,
+                        onMessage = onMessageBlog?.let { send ->
+                            { send(current.blog?.name?.ifBlank { blog } ?: blog) }
+                        },
                         blogChoices = blogChoices,
                         onChooseBlog = onChooseBlog,
                         followApi = api,
@@ -361,6 +367,7 @@ fun BlogHeader(
     fallbackName: String = "",
     onOpenLikes: (() -> Unit)? = null,
     onOpenFollowing: (() -> Unit)? = null,
+    onMessage: (() -> Unit)? = null,
     blogChoices: List<String> = emptyList(),
     onChooseBlog: ((String) -> Unit)? = null,
     onNewPost: (() -> Unit)? = null,
@@ -438,6 +445,15 @@ fun BlogHeader(
                     Icon(
                         imageVector = Icons.Filled.Favorite,
                         contentDescription = "My likes",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (onMessage != null) {
+                IconButton(onClick = onMessage) {
+                    Icon(
+                        imageVector = Icons.Filled.Email,
+                        contentDescription = "Message this blog",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

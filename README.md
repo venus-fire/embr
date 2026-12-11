@@ -75,7 +75,8 @@ over the last one, because the app is signed with its own key.
   palette you can edit with a picker or a hex code, and a text size setting that
   scales the whole app.
 - **Messages** in a WebView running Tumblr's own messenger, kept alive for the
-  whole session so switching tabs does not reload it.
+  whole session so switching tabs does not reload it. A blog's header carries a
+  message button that opens the conversation with that blog.
 
 ## Background checks
 

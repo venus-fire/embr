@@ -29,9 +29,8 @@ import dev.venus.embr.data.MessengerSession
  * messaging API needs a logged-in browser session rather than an OAuth token.
  * Shipping the session cookie inside the app would hand full account control to
  * anyone who unpacks the APK, so this screen loads Tumblr's own web messenger in
- * a WebView instead. It is the real conversation view, with its real features,
- * and it does need a sign-in of its own: Tumblr's web session is separate from the
- * OAuth token the rest of the app uses.
+ * a WebView instead. It is the real conversation view, and it shares the web
+ * session the OAuth sign-in left behind, so it opens already signed in.
  *
  * The WebView belongs to [MessengerSession] and outlives this screen. Switching
  * tabs detaches it and coming back re-attaches the same page, so the
@@ -63,6 +62,16 @@ fun MessagesScreen(modifier: Modifier = Modifier) {
             TextButton(onClick = { openBlog(blog) }) {
                 Text("Open $blog in Embr")
             }
+        }
+
+        val pending = MessengerSession.pendingConversation.value
+        androidx.compose.runtime.LaunchedEffect(pending, view) {
+            if (pending == null) return@LaunchedEffect
+            val target = MessengerSession.consumeConversation() ?: return@LaunchedEffect
+            val page = view ?: return@LaunchedEffect
+            // The messenger keeps one page alive across tabs, so a conversation
+            // asked for from a blog is a navigation inside that page.
+            page.loadUrl(MessengerSession.conversationUrl(target))
         }
 
         AndroidView(

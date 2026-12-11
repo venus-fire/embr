@@ -399,6 +399,14 @@ fun HomeScaffold(
                         listState = stateFor(destination.key),
                         positionKey = destination.key,
                         titleFallback = destination.name,
+                        onMessageBlog = { target ->
+                            // Ask the messenger for this conversation, then show the
+                            // tab. The page is the same one the Messages tab keeps
+                            // alive, so this is a navigation inside it.
+                            dev.venus.embr.data.MessengerSession.openConversation(target)
+                            stack.clear()
+                            stack.add(EmbrDestination.Messages)
+                        },
                     )
                 }
             }
