@@ -64,6 +64,7 @@ fun NewPostDialog(
     session: Session,
     onDismiss: () -> Unit,
     onPosted: () -> Unit,
+    initialMedia: List<android.net.Uri> = emptyList(),
 ) {
     var kind by remember { mutableStateOf(PostKind.Text) }
     var title by remember { mutableStateOf("") }
@@ -73,7 +74,7 @@ fun NewPostDialog(
     var description by remember { mutableStateOf("") }
     var tags by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var media by remember { mutableStateOf<List<android.net.Uri>>(emptyList()) }
+    var media by remember { mutableStateOf(initialMedia) }
     var confirmDiscard by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current

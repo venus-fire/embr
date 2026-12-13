@@ -46,6 +46,8 @@ over the last one, because the app is signed with its own key.
   double-tap window adjustable in Settings. Holding the reblog button offers a
   list of your blogs: the first sits under your finger, slide onto another and
   let go to send it there. A comment in the reblog box becomes your caption.
+- **Share pictures into Embr** from any app's share sheet: the composer opens with
+  the images attached, and your caption goes with them.
 - **Write posts**: text, quote or link, with tags. Pictures come from Android's
   own photo picker, up to ten per post, and you can hold one and drag sideways to
   choose the order. The composer and the reblog box take the whole screen, so a

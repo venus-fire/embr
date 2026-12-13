@@ -49,6 +49,9 @@ import dev.venus.embr.ui.SignInScreen
  */
 class MainActivity : ComponentActivity() {
 
+    /** Images another app shared into Embr, waiting for the composer to take them. */
+    private val sharedImages = androidx.compose.runtime.mutableStateOf<List<android.net.Uri>>(emptyList())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Draw behind the system bars and let the app place its own content, so
@@ -56,6 +59,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // A tap on an activity notification opens the thing it was about.
         readRoute(intent)
+        sharedImages.value = readImages(intent)
         Notify.createChannels(this)
         ActivityWorker.sync(this)
         CheckService.sync(this)
@@ -72,7 +76,10 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    EmbrRoot()
+                    EmbrRoot(
+                        sharedImages = sharedImages.value,
+                        onSharedImagesTaken = { sharedImages.value = emptyList() },
+                    )
                 }
             }
         }
@@ -82,6 +89,45 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readRoute(intent)
+        val incoming = readImages(intent)
+        if (incoming.isNotEmpty()) sharedImages.value = incoming
+    }
+
+    /**
+     * Images handed over by another app's share sheet.
+     *
+     * The grant that comes with EXTRA_STREAM lasts for this task only unless it is
+     * taken as a persistable permission, and the upload happens later, after the
+     * composer is filled in, so the permission is taken here and the URI is kept.
+     */
+    private fun readImages(intent: android.content.Intent?): List<android.net.Uri> {
+        if (intent == null) return emptyList()
+        val uris = when (intent.action) {
+            android.content.Intent.ACTION_SEND -> {
+                @Suppress("DEPRECATION")
+                val one = intent.getParcelableExtra<android.net.Uri>(android.content.Intent.EXTRA_STREAM)
+                listOfNotNull(one)
+            }
+
+            android.content.Intent.ACTION_SEND_MULTIPLE -> {
+                @Suppress("DEPRECATION")
+                val many = intent.getParcelableArrayListExtra<android.net.Uri>(android.content.Intent.EXTRA_STREAM)
+                many.orEmpty()
+            }
+
+            else -> emptyList()
+        }
+        android.util.Log.i("Embr", "share received: " + uris.size + " image(s) for " + intent.action)
+        return uris.filter { uri ->
+            uri.scheme == "content" || uri.scheme == "file"
+        }.onEach { uri ->
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+        }
     }
 
     private fun readRoute(intent: android.content.Intent?) {
@@ -102,7 +148,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun EmbrRoot() {
+private fun EmbrRoot(
+    sharedImages: List<android.net.Uri> = emptyList(),
+    onSharedImagesTaken: () -> Unit = {},
+) {
     val apiKey = BuildConfig.TUMBLR_CONSUMER_KEY
     val consumerSecret = BuildConfig.TUMBLR_CONSUMER_SECRET
     val configuredBlog = BuildConfig.TUMBLR_BLOG
@@ -188,6 +237,8 @@ private fun EmbrRoot() {
             api = api,
             session = session!!,
             fallbackBlog = configuredBlog,
+            sharedImages = sharedImages,
+            onSharedImagesTaken = onSharedImagesTaken,
             onSignOut = {
                 store.clear()
                 // The OAuth token is not the only credential on the phone: the

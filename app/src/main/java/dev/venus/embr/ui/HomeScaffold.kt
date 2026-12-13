@@ -114,10 +114,28 @@ fun HomeScaffold(
     session: Session,
     fallbackBlog: String,
     onSignOut: () -> Unit,
+    sharedImages: List<android.net.Uri> = emptyList(),
+    onSharedImagesTaken: () -> Unit = {},
 ) {
     val stack = remember { mutableStateListOf<EmbrDestination>(EmbrDestination.Dashboard) }
     val current = stack.last()
     val ownBlog = session.blogName.ifBlank { fallbackBlog }
+
+    // Images shared in from another app open the composer with them attached,
+    // whatever tab the app was left on.
+    if (sharedImages.isNotEmpty()) {
+        NewPostDialog(
+            api = api,
+            session = session,
+            initialMedia = sharedImages,
+            onDismiss = onSharedImagesTaken,
+            onPosted = {
+                onSharedImagesTaken()
+                AppCache.putTimeline(ownBlog, emptyList())
+                AppCache.bump(ownBlog)
+            },
+        )
+    }
     var myBlog by remember(session.token) { mutableStateOf(ownBlog) }
     val detailHost = remember { DetailHost() }
     var barHidden by remember { mutableStateOf(false) }

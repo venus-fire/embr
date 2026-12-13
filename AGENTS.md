@@ -1298,3 +1298,22 @@ messenger page again.
 
 Kept from that round: the 48 px upward buffer before the nav bar returns, and the
 blog avatar sitting to the right of the name in the post detail.
+
+### 0.35.2 — sharing images into Embr
+
+- `MainActivity` declares two more intent filters on itself: `ACTION_SEND` and
+  `ACTION_SEND_MULTIPLE` for `image/*`. Text and links are deliberately not
+  accepted, so the app does not appear as a handler for everything.
+- `MainActivity.readImages` reads `EXTRA_STREAM` as a single URI or a list, keeps
+  only `content:` and `file:` schemes, and takes a persistable read grant. The
+  grant matters because the upload happens later, after the composer is filled in,
+  and a one-shot grant would already be gone.
+- The URI list is held in a `mutableStateOf` on the activity and handed to
+  `HomeScaffold`, which opens `NewPostDialog` with `initialMedia`. The composer
+  already turned any attached picture into a photo post with the text as its
+  caption, so nothing about publishing changed.
+- `onNewIntent` handles a share while the app is already open; the activity is
+  `singleTop`, so a second share does not stack another task.
+- Verified: the installed package lists both filters and an `adb` share reaches
+  the activity (`Embr: share received: 1 image(s)`). A share from the gallery was
+  not exercised on the phone, which locked itself mid-test.
